@@ -1,5 +1,10 @@
 // 3D热力图模块
 // 使用全局Three.js库
+import {
+    createBaselineInfo,
+    computeTemperatureRiseMatrix,
+    collectRisePoints
+} from './temperatureRise.js';
 
 const THREE = window.THREE;
 
@@ -25,18 +30,32 @@ class Heatmap3D {
         this.data = null;
         this.offset = null;
         this.firstAverage = null;
+        this.baselineInfo = null;
         this.isRotating = false;
+        this.isPanning = false;
         this.lastMouseX = 0;
         this.lastMouseY = 0;
         this.rotationX = 0.5; // 初始旋转角度
         this.rotationY = 0.8;
         this.radius = 50; // 相机距离原点的半径
+        this.minDistance = 12;
+        this.maxDistance = 180;
+        this.target = new THREE.Vector3(0, 0, 0);
+        this.initialView = {
+            rotationX: 0.5,
+            rotationY: 0.8,
+            radius: 50,
+            target: new THREE.Vector3(0, 0, 0)
+        };
         this.needsUpdate = false; // 标记是否需要更新渲染
         this.animationFrameId = null; // 动画帧ID，用于取消
         this.lastRotationX = 0.5; // 上次的旋转角度
         this.lastRotationY = 0.8; // 上次的旋转角度
         this.lastRadius = 50; // 上次的半径
+        this.lastTarget = this.target.clone();
         this.renderSubdivision = 4; // 网格细分倍数（每个原始网格点细分为4×4个子网格）
+        this.maxRiseMarker = null;
+        this.resizeObserver = null;
         
         this.init();
     }
@@ -50,8 +69,8 @@ class Heatmap3D {
         this.scene.background = new THREE.Color(0x212121);
         
         // 创建相机
-        const width = this.container.clientWidth;
-        const height = this.container.clientHeight;
+        const width = Math.max(1, this.container.clientWidth);
+        const height = Math.max(1, this.container.clientHeight);
         this.camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
         // 设置初始相机位置
         this.updateCamera();
@@ -85,6 +104,13 @@ class Heatmap3D {
             this.handleResize();
             this.needsUpdate = true; // 窗口大小变化时需要重新渲染
         });
+        if (window.ResizeObserver) {
+            this.resizeObserver = new ResizeObserver(() => {
+                this.handleResize();
+                this.needsUpdate = true;
+            });
+            this.resizeObserver.observe(this.container);
+        }
         
         // 开始渲染循环
         this.needsUpdate = true; // 初始时标记需要渲染
@@ -97,7 +123,6 @@ class Heatmap3D {
     bindEvents() {
         const canvas = this.renderer.domElement;
         
-        // 节流函数，限制更新频率
         let throttleTimer = null;
         const throttle = (callback, delay) => {
             return (...args) => {
@@ -110,81 +135,59 @@ class Heatmap3D {
             };
         };
         
-        // 鼠标按下
+        canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+        
         canvas.addEventListener('mousedown', (e) => {
-            // 只有左键按下时才启用旋转
+            this.lastMouseX = e.clientX;
+            this.lastMouseY = e.clientY;
+            
             if (e.button === 0) {
                 this.isRotating = true;
-                this.lastMouseX = e.clientX;
-                this.lastMouseY = e.clientY;
-                this.needsUpdate = true; // 标记需要更新
-                e.preventDefault(); // 防止默认行为
+                this.isPanning = false;
+            } else if (e.button === 1 || e.button === 2) {
+                this.isPanning = true;
+                this.isRotating = false;
             }
+            
+            this.needsUpdate = true;
+            e.preventDefault();
         });
         
-        // 鼠标移动（使用节流优化性能）
         const handleMouseMove = throttle((e) => {
+            const deltaX = e.clientX - this.lastMouseX;
+            const deltaY = e.clientY - this.lastMouseY;
+            
             if (this.isRotating) {
-                const deltaX = e.clientX - this.lastMouseX;
-                const deltaY = e.clientY - this.lastMouseY;
-                
-                // 更新旋转角度
-                const newRotationY = this.rotationY + deltaX * 0.01;
-                const newRotationX = this.rotationX + deltaY * 0.01;
-                
-                // 限制X轴旋转角度
-                const clampedRotationX = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, newRotationX));
-                
-                // 只在角度实际改变时更新
-                if (Math.abs(newRotationY - this.rotationY) > 0.001 || 
-                    Math.abs(clampedRotationX - this.rotationX) > 0.001) {
-                    this.rotationY = newRotationY;
-                    this.rotationX = clampedRotationX;
-                    this.needsUpdate = true; // 标记需要更新
-                }
-                
-                this.lastMouseX = e.clientX;
-                this.lastMouseY = e.clientY;
+                this.rotateBy(deltaX, deltaY);
+            } else if (this.isPanning) {
+                this.panBy(deltaX, deltaY);
             }
-        }, 16); // 约60fps的更新频率
+            
+            this.lastMouseX = e.clientX;
+            this.lastMouseY = e.clientY;
+        }, 16);
         
         canvas.addEventListener('mousemove', handleMouseMove);
         
-        // 鼠标释放
         canvas.addEventListener('mouseup', () => {
             this.isRotating = false;
+            this.isPanning = false;
         });
         
-        // 鼠标离开
         canvas.addEventListener('mouseleave', () => {
             this.isRotating = false;
+            this.isPanning = false;
         });
         
-        // 触摸事件（优化版）
         const handleTouchMove = throttle((e) => {
             if (this.isRotating && e.touches.length === 1) {
                 const deltaX = e.touches[0].clientX - this.lastMouseX;
                 const deltaY = e.touches[0].clientY - this.lastMouseY;
-                
-                // 更新旋转角度
-                const newRotationY = this.rotationY + deltaX * 0.01;
-                const newRotationX = this.rotationX + deltaY * 0.01;
-                
-                // 限制X轴旋转角度
-                const clampedRotationX = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, newRotationX));
-                
-                // 只在角度实际改变时更新
-                if (Math.abs(newRotationY - this.rotationY) > 0.001 || 
-                    Math.abs(clampedRotationX - this.rotationX) > 0.001) {
-                    this.rotationY = newRotationY;
-                    this.rotationX = clampedRotationX;
-                    this.needsUpdate = true; // 标记需要更新
-                }
-                
+                this.rotateBy(deltaX, deltaY);
                 this.lastMouseX = e.touches[0].clientX;
                 this.lastMouseY = e.touches[0].clientY;
             }
-        }, 16); // 约60fps的更新频率
+        }, 16);
         
         canvas.addEventListener('touchstart', (e) => {
             e.preventDefault();
@@ -192,7 +195,7 @@ class Heatmap3D {
                 this.isRotating = true;
                 this.lastMouseX = e.touches[0].clientX;
                 this.lastMouseY = e.touches[0].clientY;
-                this.needsUpdate = true; // 标记需要更新
+                this.needsUpdate = true;
             }
         });
         
@@ -201,50 +204,79 @@ class Heatmap3D {
         canvas.addEventListener('touchend', (e) => {
             e.preventDefault();
             this.isRotating = false;
+            this.isPanning = false;
         });
         
-        // 滚轮缩放（支持鼠标滚轮和Mac触控板双指缩放手势）
         canvas.addEventListener('wheel', (e) => {
             e.preventDefault();
-            e.stopPropagation(); // 阻止事件冒泡，避免干扰其他交互
+            e.stopPropagation();
             
-            // 计算缩放距离（支持不同的deltaMode：0=像素，1=行，2=页）
             let delta;
             if (e.deltaMode === 0) {
-                // 像素模式（通常用于触控板）
                 delta = e.deltaY;
             } else if (e.deltaMode === 1) {
-                // 行模式（鼠标滚轮）
                 delta = e.deltaY * 10;
             } else {
-                // 页模式
                 delta = e.deltaY * 100;
             }
             
-            // 缩放速度：向上滚动（deltaY < 0）缩小，向下滚动（deltaY > 0）放大
-            const zoomSpeed = 0.01; // 调整缩放速度
-            const scaleFactor = 1 + delta * zoomSpeed; // 使用乘法因子，更平滑
-            
-            // 计算新的半径
-            const newRadius = this.radius * scaleFactor;
-            
-            // 限制缩放范围（10到500）
-            if (newRadius >= 10 && newRadius <= 500) {
-                // 更新radius
-                this.radius = newRadius;
-                // 通过updateCamera更新相机位置，保持旋转角度不变
-                this.updateCamera();
-                this.needsUpdate = true; // 标记需要更新
-            }
-        }, { passive: false }); // 使用passive: false确保preventDefault生效
+            this.zoomBy(1 + delta * 0.005);
+        }, { passive: false });
+    }
+    
+    rotateBy(deltaX, deltaY) {
+        const newRotationY = this.rotationY + deltaX * 0.01;
+        const newRotationX = this.rotationX + deltaY * 0.01;
+        const clampedRotationX = Math.max(-Math.PI / 2 + 0.05, Math.min(Math.PI / 2 - 0.05, newRotationX));
+        
+        if (Math.abs(newRotationY - this.rotationY) > 0.001 ||
+            Math.abs(clampedRotationX - this.rotationX) > 0.001) {
+            this.rotationY = newRotationY;
+            this.rotationX = clampedRotationX;
+            this.needsUpdate = true;
+        }
+    }
+    
+    panBy(deltaX, deltaY) {
+        if (!this.camera) return;
+        
+        const canvas = this.renderer.domElement;
+        const panScale = this.radius / Math.max(canvas.clientHeight || 1, 1);
+        const direction = new THREE.Vector3();
+        this.camera.getWorldDirection(direction);
+        const right = new THREE.Vector3().crossVectors(direction, this.camera.up).normalize();
+        const up = this.camera.up.clone().normalize();
+        const move = right.multiplyScalar(-deltaX * panScale).add(up.multiplyScalar(deltaY * panScale));
+        
+        this.target.add(move);
+        this.needsUpdate = true;
+    }
+    
+    zoomBy(scaleFactor) {
+        const nextRadius = Math.max(this.minDistance, Math.min(this.maxDistance, this.radius * scaleFactor));
+        if (Math.abs(nextRadius - this.radius) > 0.01) {
+            this.radius = nextRadius;
+            this.needsUpdate = true;
+        }
+    }
+    
+    zoomIn() {
+        this.zoomBy(0.82);
+    }
+    
+    zoomOut() {
+        this.zoomBy(1.22);
     }
     
     /**
      * 处理窗口大小变化
      */
     handleResize() {
-        const width = this.container.clientWidth;
-        const height = this.container.clientHeight;
+        const width = Math.floor(this.container.clientWidth);
+        const height = Math.floor(this.container.clientHeight);
+        if (width <= 0 || height <= 0) {
+            return;
+        }
         
         this.camera.aspect = width / height;
         this.camera.updateProjectionMatrix();
@@ -253,7 +285,7 @@ class Heatmap3D {
     }
     
     /**
-     * 设置温度数据（首次读取时计算基准，后续计算温差并更新3D网格）
+     * 设置温度数据（首次读取时计算基准，后续计算温升并更新3D网格）
      */
     setTemperatureData(temperatureMatrix, firstRead = false) {
         if (!temperatureMatrix) return;
@@ -261,62 +293,40 @@ class Heatmap3D {
         this.data = temperatureMatrix;
         
         if (firstRead) {
-            // 计算平均温度作为参考
-            let sum = 0;
-            let count = 0;
-            
-            for (let i = 0; i < this.gridHeight; i++) {
-                for (let j = 0; j < this.gridWidth; j++) {
-                    sum += temperatureMatrix[i][j];
-                    count++;
-                }
-            }
-            
-            const average = sum / count;
-            
-            // 计算偏置值
-            this.offset = [];
-            for (let i = 0; i < this.gridHeight; i++) {
-                this.offset[i] = [];
-                for (let j = 0; j < this.gridWidth; j++) {
-                    this.offset[i][j] = average - temperatureMatrix[i][j];
-                }
-            }
-            
-            this.firstAverage = average;
-            
+            this.setBaselineInfo(createBaselineInfo(temperatureMatrix));
             // 首次读取不创建3D网格（初始温度）
             return;
         }
         
-        // 计算温差并更新3D网格
-        const tempDiffMatrix = this.calculateTemperatureDiff();
-        this.update3DMesh(tempDiffMatrix);
+        // 计算温升并更新3D网格
+        const temperatureRiseMatrix = this.calculateTemperatureRise();
+        this.update3DMesh(temperatureRiseMatrix);
+    }
+    
+    setBaselineInfo(baselineInfo) {
+        this.baselineInfo = baselineInfo;
+        this.offset = baselineInfo?.offset || null;
+        this.firstAverage = baselineInfo?.firstAverage ?? null;
+    }
+    
+    getBaselineInfo() {
+        return this.baselineInfo;
     }
     
     /**
-     * 计算温差数据
+     * 计算温升数据
      */
-    calculateTemperatureDiff() {
-        if (!this.data || !this.offset || !this.firstAverage) {
+    calculateTemperatureRise() {
+        if (!this.data || !this.baselineInfo) {
             return this.createEmptyMatrix();
         }
         
-        const tempDiff = [];
-        
-        for (let i = 0; i < this.gridHeight; i++) {
-            tempDiff[i] = [];
-            for (let j = 0; j < this.gridWidth; j++) {
-                // 应用偏置
-                const adjustedTemp = this.data[i][j] + this.offset[i][j];
-                
-                // 计算温差（仅显示大于0的温差）
-                const diff = adjustedTemp - this.firstAverage;
-                tempDiff[i][j] = diff > 0 ? diff : 0;
-            }
-        }
-        
-        return tempDiff;
+        const temperatureRise = computeTemperatureRiseMatrix(this.data, this.baselineInfo);
+        return temperatureRise.map((line) => line.map((value) => Math.max(0, value)));
+    }
+    
+    calculateTemperatureDiff() {
+        return this.calculateTemperatureRise();
     }
     
     /**
@@ -403,6 +413,7 @@ class Heatmap3D {
     update3DMesh(tempDiffMatrix) {
         // 移除旧的网格
         if (this.mesh) {
+            this.removeMaxRiseMarker();
             this.scene.remove(this.mesh);
             this.mesh.geometry.dispose();
             this.mesh.material.dispose();
@@ -418,7 +429,7 @@ class Heatmap3D {
         const colors = [];
         const indices = [];
         
-        const maxTemp = 6.0; // 最大温差
+        const maxRise = 6.0; // 温升色标上限
         const heightScale = 3.0; // 高度缩放因子
         
         // 计算网格间隔
@@ -450,7 +461,7 @@ class Heatmap3D {
                 vertices.push(x, y, z);
                 
                 // 计算颜色
-                const normalized = Math.max(0, Math.min(1, temp / maxTemp));
+                const normalized = Math.max(0, Math.min(1, temp / maxRise));
                 const color = this.temperatureToColor(normalized);
                 colors.push(color.r, color.g, color.b);
             }
@@ -490,47 +501,132 @@ class Heatmap3D {
         this.mesh.rotation.x = -Math.PI / 2;
         this.mesh.position.set(0, 0, 0);
         this.scene.add(this.mesh);
+        this.updateMaxRiseMarker(tempDiffMatrix);
         
         // 标记需要更新渲染
         this.needsUpdate = true;
     }
     
-    /**
-     * 获取最大温差和位置
-     */
-    getMaxTemperature() {
-        const tempDiff = this.calculateTemperatureDiff();
+    updateMaxRiseMarker(temperatureRiseMatrix) {
+        this.removeMaxRiseMarker();
         
-        let maxVal = -Infinity;
-        let maxRow = -1;
-        let maxCol = -1;
+        const point = this.getMaxRisePoint(temperatureRiseMatrix);
+        if (!point || point.value <= 0 || !this.mesh) return;
         
-        for (let i = 0; i < this.gridHeight; i++) {
-            for (let j = 0; j < this.gridWidth; j++) {
-                if (tempDiff[i][j] > maxVal) {
-                    maxVal = tempDiff[i][j];
-                    maxRow = i;
-                    maxCol = j;
-                }
-            }
+        const x = point.col * (32.0 / (this.gridWidth - 1)) - 16.0;
+        const y = -(point.row * (24.0 / (this.gridHeight - 1)) - 12.0);
+        const z = point.value * 3.0 + 0.35;
+        
+        const marker = new THREE.Group();
+        marker.position.set(x, y, z);
+        
+        const sphere = new THREE.Mesh(
+            new THREE.SphereGeometry(0.45, 18, 18),
+            new THREE.MeshBasicMaterial({ color: 0xffffff })
+        );
+        marker.add(sphere);
+        
+        const ring = new THREE.Mesh(
+            new THREE.RingGeometry(0.62, 0.82, 32),
+            new THREE.MeshBasicMaterial({
+                color: 0x111111,
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.85
+            })
+        );
+        marker.add(ring);
+        
+        const label = this.createTextSprite(`${point.pointId} ΔT ${point.value.toFixed(1)}℃`);
+        label.position.set(2.9, 0, 1.2);
+        marker.add(label);
+        
+        this.maxRiseMarker = marker;
+        this.mesh.add(marker);
+    }
+    
+    removeMaxRiseMarker() {
+        if (!this.maxRiseMarker) return;
+        
+        if (this.maxRiseMarker.parent) {
+            this.maxRiseMarker.parent.remove(this.maxRiseMarker);
         }
+        this.maxRiseMarker.traverse((child) => {
+            if (child.geometry) child.geometry.dispose();
+            if (child.material) {
+                if (child.material.map) child.material.map.dispose();
+                child.material.dispose();
+            }
+        });
+        this.maxRiseMarker = null;
+    }
+    
+    createTextSprite(text) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 64;
+        const ctx = canvas.getContext('2d');
         
-        // 翻转坐标（因为显示时翻转了）
-        const displayRow = this.gridHeight - maxRow;
-        const displayCol = this.gridWidth - maxCol;
+        ctx.fillStyle = 'rgba(20, 20, 20, 0.88)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(1, 1, canvas.width - 2, canvas.height - 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '600 24px "Microsoft YaHei", Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 2);
         
-        return {
-            value: maxVal,
-            row: displayRow,
-            col: displayCol
-        };
+        const texture = new THREE.CanvasTexture(canvas);
+        const material = new THREE.SpriteMaterial({
+            map: texture,
+            transparent: true,
+            depthTest: false
+        });
+        const sprite = new THREE.Sprite(material);
+        sprite.scale.set(8, 2, 1);
+        return sprite;
+    }
+    
+    getMaxRisePoint(temperatureRiseMatrix = this.calculateTemperatureRise()) {
+        const point = collectRisePoints(temperatureRiseMatrix)
+            .sort((a, b) => b.temperatureRise - a.temperatureRise || a.pointIndex - b.pointIndex)[0];
+        
+        return point ? {
+            value: point.temperatureRise,
+            row: point.rowIndex,
+            col: point.colIndex,
+            pointId: point.pointId
+        } : null;
     }
     
     /**
-     * 获取温差矩阵
+     * 获取最高温升和位置
      */
+    getMaxRise() {
+        const point = this.getMaxRisePoint();
+        return {
+            value: point?.value ?? 0,
+            row: (point?.row ?? 0) + 1,
+            col: (point?.col ?? 0) + 1,
+            pointId: point?.pointId ?? 'P001'
+        };
+    }
+    
+    getMaxTemperature() {
+        return this.getMaxRise();
+    }
+    
+    /**
+     * 获取温升矩阵
+     */
+    getTemperatureRiseMatrix() {
+        return this.calculateTemperatureRise();
+    }
+    
     getTemperatureDiffMatrix() {
-        return this.calculateTemperatureDiff();
+        return this.getTemperatureRiseMatrix();
     }
     
     /**
@@ -548,19 +644,15 @@ class Heatmap3D {
     }
     
     /**
-     * 计算指定数据矩阵某个点的温差
+     * 计算指定数据矩阵某个点的温升
      */
     calculateTemperatureDiffForPoint(tempMatrix, row, col) {
-        if (!tempMatrix || !this.offset || !this.firstAverage) {
+        if (!tempMatrix || !this.baselineInfo) {
             return 0;
         }
         
-        // 应用偏置
-        const adjustedTemp = tempMatrix[row][col] + this.offset[row][col];
-        
-        // 计算温差（仅返回大于0的温差）
-        const diff = adjustedTemp - this.firstAverage;
-        return diff > 0 ? diff : 0;
+        const temperatureRise = computeTemperatureRiseMatrix(tempMatrix, this.baselineInfo);
+        return Math.max(0, temperatureRise[row][col]);
     }
     
     /**
@@ -599,20 +691,22 @@ class Heatmap3D {
         // 只在角度或半径实际改变时更新相机位置
         const rotationChanged = Math.abs(this.rotationX - this.lastRotationX) > 0.0001 || 
                                 Math.abs(this.rotationY - this.lastRotationY) > 0.0001;
-        const radiusChanged = Math.abs(this.radius - this.lastRadius) > 0.01; // 降低阈值，确保缩放时能触发更新
+        const radiusChanged = Math.abs(this.radius - this.lastRadius) > 0.01;
+        const targetChanged = this.target.distanceToSquared(this.lastTarget) > 0.0001;
         
-        if (rotationChanged || radiusChanged || this.needsUpdate) {
+        if (rotationChanged || radiusChanged || targetChanged || this.needsUpdate) {
             const x = this.radius * Math.cos(this.rotationX) * Math.sin(this.rotationY);
             const y = this.radius * Math.sin(this.rotationX);
             const z = this.radius * Math.cos(this.rotationX) * Math.cos(this.rotationY);
             
-            this.camera.position.set(x, y + 15, z);
-            this.camera.lookAt(0, 0, 0);
+            this.camera.position.set(this.target.x + x, this.target.y + y + 15, this.target.z + z);
+            this.camera.lookAt(this.target);
             
             // 更新记录的值
             this.lastRotationX = this.rotationX;
             this.lastRotationY = this.rotationY;
             this.lastRadius = this.radius;
+            this.lastTarget.copy(this.target);
             this.needsUpdate = false;
             
             return true; // 返回true表示相机已更新
@@ -630,8 +724,8 @@ class Heatmap3D {
         // 检查是否需要更新
         let shouldRender = false;
         
-        // 如果正在旋转，始终渲染以保持流畅
-        if (this.isRotating) {
+        // 如果正在交互，始终渲染以保持流畅
+        if (this.isRotating || this.isPanning) {
             shouldRender = true;
         }
         
@@ -669,13 +763,34 @@ class Heatmap3D {
      * 重置视角
      */
     resetView() {
-        this.rotationX = 0.5; // 重置初始视角
-        this.rotationY = 0.8;
-        this.radius = 50;
-        this.needsUpdate = true; // 标记需要更新
-        this.updateCamera(); // 立即更新相机
+        this.rotationX = this.initialView.rotationX;
+        this.rotationY = this.initialView.rotationY;
+        this.radius = this.initialView.radius;
+        this.target.copy(this.initialView.target);
+        this.needsUpdate = true;
+        this.updateCamera();
+    }
+    
+    fitView() {
+        const box = new THREE.Box3();
+        if (this.mesh) {
+            box.setFromObject(this.mesh);
+        } else {
+            box.set(new THREE.Vector3(-16, -12, 0), new THREE.Vector3(16, 12, 8));
+        }
+        
+        const size = new THREE.Vector3();
+        const center = new THREE.Vector3();
+        box.getSize(size);
+        box.getCenter(center);
+        
+        const maxSize = Math.max(size.x, size.y, size.z, 1);
+        const fitDistance = maxSize / (2 * Math.tan((this.camera.fov * Math.PI / 180) / 2));
+        this.target.copy(center);
+        this.radius = Math.max(this.minDistance, Math.min(this.maxDistance, fitDistance * 1.25));
+        this.needsUpdate = true;
+        this.updateCamera();
     }
 }
 
 export default Heatmap3D;
-

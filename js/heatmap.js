@@ -1,5 +1,11 @@
 // 热力图可视化模块
 import { deepClone } from './utils.js';
+import {
+    createBaselineInfo,
+    computeTemperatureRiseMatrix,
+    collectRisePoints,
+    formatPointId
+} from './temperatureRise.js';
 
 class HeatmapViewer {
     constructor(containerId) {
@@ -17,6 +23,9 @@ class HeatmapViewer {
         this.data = null;
         this.offset = null;
         this.firstAverage = null;
+        this.baselineInfo = null;
+        this.resizeObserver = null;
+        this.pendingResize = false;
         
         this.init();
     }
@@ -33,11 +42,26 @@ class HeatmapViewer {
         this.ctx = this.canvas.getContext('2d');
         
         // 响应窗口大小变化
-        window.addEventListener('resize', () => this.handleResize());
-        this.handleResize();
+        window.addEventListener('resize', () => this.requestResizeAndDraw());
+        if (window.ResizeObserver) {
+            this.resizeObserver = new ResizeObserver(() => this.requestResizeAndDraw());
+            this.resizeObserver.observe(this.container);
+        }
+        this.requestResizeAndDraw();
         
         // 初始化空数据
         this.reset();
+    }
+    
+    /**
+     * 在下一帧重新计算尺寸并绘制。
+     * 用于处理 #heatmap2d 初始 display:none 时 canvas 量到 0x0 的情况。
+     */
+    requestResizeAndDraw() {
+        requestAnimationFrame(() => {
+            this.handleResize();
+            this.draw();
+        });
     }
     
     /**
@@ -45,15 +69,22 @@ class HeatmapViewer {
      */
     handleResize() {
         const rect = this.container.getBoundingClientRect();
-        this.canvas.width = rect.width;
-        this.canvas.height = rect.height;
+        const width = Math.floor(rect.width);
+        const height = Math.floor(rect.height);
+        
+        if (width <= 0 || height <= 0) {
+            this.pendingResize = true;
+            return false;
+        }
+        
+        this.pendingResize = false;
+        this.canvas.width = width;
+        this.canvas.height = height;
         
         this.cellWidth = this.canvas.width / this.gridWidth;
         this.cellHeight = this.canvas.height / this.gridHeight;
         
-        if (this.data) {
-            this.draw();
-        }
+        return true;
     }
     
     /**
@@ -63,45 +94,42 @@ class HeatmapViewer {
         this.data = temperatureMatrix;
         
         if (firstRead) {
-            // 计算平均温度作为参考
-            let sum = 0;
-            let count = 0;
-            
-            for (let i = 0; i < this.gridHeight; i++) {
-                for (let j = 0; j < this.gridWidth; j++) {
-                    sum += temperatureMatrix[i][j];
-                    count++;
-                }
-            }
-            
-            const average = sum / count;
-            
-            // 计算偏置值
-            this.offset = [];
-            for (let i = 0; i < this.gridHeight; i++) {
-                this.offset[i] = [];
-                for (let j = 0; j < this.gridWidth; j++) {
-                    this.offset[i][j] = average - temperatureMatrix[i][j];
-                }
-            }
-            
-            this.firstAverage = average;
+            this.setBaselineInfo(createBaselineInfo(temperatureMatrix));
         }
         
         this.draw();
+    }
+    
+    setBaselineInfo(baselineInfo) {
+        this.baselineInfo = baselineInfo;
+        this.offset = baselineInfo?.offset || null;
+        this.firstAverage = baselineInfo?.firstAverage ?? null;
+    }
+    
+    getBaselineInfo() {
+        return this.baselineInfo;
     }
     
     /**
      * 绘制热力图
      */
     draw() {
-        if (!this.data) return;
+        if (!this.canvas || !this.ctx) return;
+        if (this.canvas.width <= 0 || this.canvas.height <= 0) {
+            this.pendingResize = true;
+            return;
+        }
         
         const ctx = this.ctx;
         ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
         
-        // 计算温差数据
-        const tempDiff = this.calculateTemperatureDiff();
+        if (!this.data) {
+            this.drawPlaceholder();
+            return;
+        }
+        
+        // 计算温升数据
+        const tempDiff = this.calculateTemperatureRise();
         
         // 绘制网格
         for (let row = 0; row < this.gridHeight; row++) {
@@ -129,47 +157,137 @@ class HeatmapViewer {
                 ctx.strokeRect(x, y, this.cellWidth, this.cellHeight);
             }
         }
+        
+        this.drawMaxRiseMarker(tempDiff);
     }
     
     /**
-     * 计算温差数据
+     * 无数据时绘制测试区域、点位布局和提示，避免纯黑空白。
      */
-    calculateTemperatureDiff() {
-        if (!this.data || !this.offset || !this.firstAverage) {
+    drawPlaceholder() {
+        const ctx = this.ctx;
+        const width = this.canvas.width;
+        const height = this.canvas.height;
+        const padding = Math.max(18, Math.min(width, height) * 0.08);
+        const gridX = padding;
+        const gridY = padding;
+        const gridW = width - padding * 2;
+        const gridH = height - padding * 2;
+        const cellW = gridW / this.gridWidth;
+        const cellH = gridH / this.gridHeight;
+        
+        ctx.save();
+        ctx.fillStyle = '#181818';
+        ctx.fillRect(0, 0, width, height);
+        
+        ctx.strokeStyle = 'rgba(74, 144, 226, 0.85)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(gridX, gridY, gridW, gridH);
+        
+        ctx.strokeStyle = 'rgba(238, 238, 238, 0.12)';
+        ctx.lineWidth = 1;
+        for (let col = 0; col <= this.gridWidth; col++) {
+            const x = gridX + col * cellW;
+            ctx.beginPath();
+            ctx.moveTo(x, gridY);
+            ctx.lineTo(x, gridY + gridH);
+            ctx.stroke();
+        }
+        for (let row = 0; row <= this.gridHeight; row++) {
+            const y = gridY + row * cellH;
+            ctx.beginPath();
+            ctx.moveTo(gridX, y);
+            ctx.lineTo(gridX + gridW, y);
+            ctx.stroke();
+        }
+        
+        ctx.fillStyle = 'rgba(238, 238, 238, 0.86)';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '600 18px "Microsoft YaHei", Arial, sans-serif';
+        ctx.fillText('等待温度数据 / 请开始测试', width / 2, height / 2 - 12);
+        ctx.font = '13px "Microsoft YaHei", Arial, sans-serif';
+        ctx.fillStyle = 'rgba(204, 204, 204, 0.88)';
+        ctx.fillText('24 x 32 点位布局，色标：温升（℃）', width / 2, height / 2 + 18);
+        ctx.restore();
+    }
+    
+    /**
+     * 标记当前帧最高温升点。
+     */
+    drawMaxRiseMarker(tempDiff) {
+        const maxPoint = this.getMaxRisePoint(tempDiff);
+        if (!maxPoint || maxPoint.value <= 0) return;
+        
+        const displayRow = this.gridHeight - 1 - maxPoint.row;
+        const displayCol = this.gridWidth - 1 - maxPoint.col;
+        const centerX = displayCol * this.cellWidth + this.cellWidth / 2;
+        const centerY = displayRow * this.cellHeight + this.cellHeight / 2;
+        const radius = Math.max(6, Math.min(this.cellWidth, this.cellHeight) * 0.65);
+        const label = `${this.formatPointId(maxPoint.row, maxPoint.col)} ΔT ${maxPoint.value.toFixed(1)}℃`;
+        
+        const ctx = this.ctx;
+        ctx.save();
+        ctx.strokeStyle = '#ffffff';
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+        ctx.stroke();
+        
+        ctx.strokeStyle = '#111111';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(centerX - radius - 3, centerY);
+        ctx.lineTo(centerX + radius + 3, centerY);
+        ctx.moveTo(centerX, centerY - radius - 3);
+        ctx.lineTo(centerX, centerY + radius + 3);
+        ctx.stroke();
+        
+        ctx.font = '600 12px "Microsoft YaHei", Arial, sans-serif';
+        const textWidth = ctx.measureText(label).width;
+        const boxW = textWidth + 12;
+        const boxH = 22;
+        const boxX = Math.min(Math.max(centerX + 10, 6), this.canvas.width - boxW - 6);
+        const boxY = Math.min(Math.max(centerY - boxH - 8, 6), this.canvas.height - boxH - 6);
+        ctx.fillStyle = 'rgba(20, 20, 20, 0.88)';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+        ctx.lineWidth = 1;
+        ctx.fillRect(boxX, boxY, boxW, boxH);
+        ctx.strokeRect(boxX, boxY, boxW, boxH);
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, boxX + boxW / 2, boxY + boxH / 2 + 1);
+        ctx.restore();
+    }
+    
+    /**
+     * 计算温升数据
+     */
+    calculateTemperatureRise() {
+        if (!this.data || !this.baselineInfo) {
             return this.createEmptyMatrix();
         }
         
-        const tempDiff = [];
-        
-        for (let i = 0; i < this.gridHeight; i++) {
-            tempDiff[i] = [];
-            for (let j = 0; j < this.gridWidth; j++) {
-                // 应用偏置
-                const adjustedTemp = this.data[i][j] + this.offset[i][j];
-                
-                // 计算温差（仅显示大于0的温差）
-                const diff = adjustedTemp - this.firstAverage;
-                tempDiff[i][j] = diff > 0 ? diff : 0;
-            }
-        }
-        
-        return tempDiff;
+        const temperatureRise = computeTemperatureRiseMatrix(this.data, this.baselineInfo);
+        return temperatureRise.map((line) => line.map((value) => Math.max(0, value)));
+    }
+    
+    calculateTemperatureDiff() {
+        return this.calculateTemperatureRise();
     }
     
     /**
-     * 计算指定数据矩阵某个点的温差
+     * 计算指定数据矩阵某个点的温升
      */
     calculateTemperatureDiffForPoint(tempMatrix, row, col) {
-        if (!tempMatrix || !this.offset || !this.firstAverage) {
+        if (!tempMatrix || !this.baselineInfo) {
             return 0;
         }
         
-        // 应用偏置
-        const adjustedTemp = tempMatrix[row][col] + this.offset[row][col];
-        
-        // 计算温差（仅返回大于0的温差）
-        const diff = adjustedTemp - this.firstAverage;
-        return diff > 0 ? diff : 0;
+        const temperatureRise = computeTemperatureRiseMatrix(tempMatrix, this.baselineInfo);
+        return Math.max(0, temperatureRise[row][col]);
     }
     
     /**
@@ -208,41 +326,51 @@ class HeatmapViewer {
     }
     
     /**
-     * 获取最大温差和位置
+     * 获取最高温升和位置
      */
-    getMaxTemperature() {
-        const tempDiff = this.calculateTemperatureDiff();
+    getMaxRisePoint(tempDiff = this.calculateTemperatureDiff()) {
         
-        let maxVal = -Infinity;
-        let maxRow = -1;
-        let maxCol = -1;
+        const point = collectRisePoints(tempDiff)
+            .sort((a, b) => b.temperatureRise - a.temperatureRise || a.pointIndex - b.pointIndex)[0];
         
-        for (let i = 0; i < this.gridHeight; i++) {
-            for (let j = 0; j < this.gridWidth; j++) {
-                if (tempDiff[i][j] > maxVal) {
-                    maxVal = tempDiff[i][j];
-                    maxRow = i;
-                    maxCol = j;
-                }
-            }
-        }
-        
-        // 翻转坐标（因为显示时翻转了）
-        const displayRow = this.gridHeight - maxRow;
-        const displayCol = this.gridWidth - maxCol;
+        return point ? {
+            value: point.temperatureRise,
+            row: point.rowIndex,
+            col: point.colIndex,
+            pointId: point.pointId
+        } : null;
+    }
+    
+    /**
+     * 获取最高温升和位置
+     */
+    getMaxRise() {
+        const maxPoint = this.getMaxRisePoint();
         
         return {
-            value: maxVal,
-            row: displayRow,
-            col: displayCol
+            value: maxPoint?.value ?? 0,
+            row: (maxPoint?.row ?? 0) + 1,
+            col: (maxPoint?.col ?? 0) + 1,
+            pointId: maxPoint?.pointId ?? 'P001'
         };
     }
     
     /**
-     * 获取温差矩阵
+     * 兼容旧调用：返回当前帧最高温升。
+     */
+    getMaxTemperature() {
+        return this.getMaxRise();
+    }
+    
+    /**
+     * 获取温升矩阵
      */
     getTemperatureDiffMatrix() {
-        return this.calculateTemperatureDiff();
+        return this.calculateTemperatureRise();
+    }
+    
+    getTemperatureRiseMatrix() {
+        return this.calculateTemperatureRise();
     }
     
     /**
@@ -259,8 +387,14 @@ class HeatmapViewer {
         this.data = null;
         this.offset = null;
         this.firstAverage = null;
+        this.baselineInfo = null;
         
-        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        if (this.ctx && this.canvas.width > 0 && this.canvas.height > 0) {
+            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+            this.drawPlaceholder();
+        } else {
+            this.requestResizeAndDraw();
+        }
     }
     
     /**
@@ -291,8 +425,11 @@ class HeatmapViewer {
         }
         return false;
     }
+    
+    formatPointId(row, col) {
+        return formatPointId(row, col);
+    }
 }
 
 // 导出
 export default HeatmapViewer;
-

@@ -34,6 +34,33 @@
                 <div class="led" id="ledIndicator"></div>
                 <span class="led-label">离线</span>
             </div>
+            
+            <div class="status-strip">
+                <div class="status-chip">
+                    <span>设备连接</span>
+                    <strong id="statusDevice">离线</strong>
+                </div>
+                <div class="status-chip">
+                    <span>测试状态</span>
+                    <strong id="statusTest">待开始</strong>
+                </div>
+                <div class="status-chip">
+                    <span>当前电流</span>
+                    <strong id="statusCurrent">--</strong>
+                </div>
+                <div class="status-chip">
+                    <span>已测试时间</span>
+                    <strong id="statusElapsed">00:00</strong>
+                </div>
+                <div class="status-chip">
+                    <span>数据采集</span>
+                    <strong id="statusData">待采集</strong>
+                </div>
+                <div class="status-chip alarm-chip">
+                    <span>异常/报警</span>
+                    <strong id="statusAlarm">正常</strong>
+                </div>
+            </div>
 
             <button class="toolbar-btn" id="connectBtn">
                 <svg class="icon" viewBox="0 0 24 24" fill="currentColor">
@@ -85,153 +112,222 @@
             </button>
         </div>
 
-        <!-- 控制面板 -->
-        <div class="control-panel">
-            <!-- 测试人员 -->
-            <div class="input-group">
-                <label>测试人员</label>
-                <input type="text" id="peopleTest" placeholder="请输入测试人员姓名">
-            </div>
+        <div class="workspace-grid">
+            <aside class="control-panel settings-panel">
+                <div class="panel-title">测试设置</div>
+                <div class="input-group">
+                    <label>测试人员</label>
+                    <input type="text" id="peopleTest" placeholder="请输入测试人员姓名">
+                </div>
+                <div class="input-group">
+                    <label>报告编号</label>
+                    <input type="text" id="reportCode" placeholder="请输入报告编号" value="QW">
+                </div>
+                <div class="input-group">
+                    <label>厚度</label>
+                    <select id="thickness">
+                        <option value="5">5mm</option>
+                        <option value="10">10mm</option>
+                        <option value="15">15mm</option>
+                        <option value="20">20mm</option>
+                    </select>
+                </div>
+                <div class="input-group">
+                    <label>电流</label>
+                    <input type="text" id="electric" list="currentList" placeholder="输入电流值">
+                    <datalist id="currentList">
+                        <option value="350mA">
+                        <option value="500mA">
+                        <option value="700mA">
+                    </datalist>
+                </div>
+                <div class="input-group">
+                    <label>测试时间</label>
+                    <input type="text" id="times" list="timeList" placeholder="输入时间" value="60s">
+                    <datalist id="timeList">
+                        <option value="60s">
+                        <option value="120s">
+                        <option value="180s">
+                    </datalist>
+                </div>
+                <div class="input-group">
+                    <label>电流偏移量 (mA)</label>
+                    <input type="number" id="currentOffset" step="1" value="0" 
+                           placeholder="如：70" 
+                           title="设置电流时应用的偏移量。例如：设置1500mA，实测1430mA，输入70后实际会发送1570mA">
+                    <small>用于修正设备输出的电流值</small>
+                </div>
+                <div class="input-group">
+                    <label>温度偏移量 (℃)</label>
+                    <input type="number" id="tempOffset" step="0.1" value="0" 
+                           placeholder="如：-1.0" 
+                           title="导出数据时应用的温度偏移量。例如：实际温度20℃，显示21℃，输入-1修正">
+                    <small>仅用于导出数据修正</small>
+                </div>
+                <div class="input-group">
+                    <label>判定阈值（℃）</label>
+                    <input type="number" id="tempRiseThreshold" step="0.1" placeholder="未配置">
+                    <small>为空时显示未判定</small>
+                </div>
+                <div class="info-display">
+                    <label>最高温升：</label>
+                    <span id="maxTempDisplay">--</span>
+                </div>
+                <div class="input-group advanced-setting">
+                    <label>
+                        <input type="checkbox" id="measurementMode">
+                        计量模式 / 高级设置
+                    </label>
+                </div>
+            </aside>
 
-            <!-- 报告编号 -->
-            <div class="input-group">
-                <label>报告编号</label>
-                <input type="text" id="reportCode" placeholder="请输入报告编号" value="QW">
-            </div>
-
-            <!-- 厚度设置 -->
-            <div class="input-group">
-                <label>厚度</label>
-                <select id="thickness">
-                    <option value="5">5mm</option>
-                    <option value="10">10mm</option>
-                    <option value="15">15mm</option>
-                    <option value="20">20mm</option>
-                </select>
-            </div>
-
-            <!-- 电流设置 -->
-            <div class="input-group">
-                <label>电流</label>
-                <input type="text" id="electric" list="currentList" placeholder="输入电流值">
-                <datalist id="currentList">
-                    <option value="350mA">
-                    <option value="500mA">
-                    <option value="700mA">
-                </datalist>
-            </div>
-
-            <!-- 电流偏移量 -->
-            <div class="input-group">
-                <label>电流偏移量 (mA)</label>
-                <input type="number" id="currentOffset" step="1" value="0" 
-                       placeholder="如：70" 
-                       title="设置电流时应用的偏移量。例如：设置1500mA，实测1430mA，输入70后实际会发送1570mA">
-                <small style="color: #999; font-size: 11px;">用于修正设备输出的电流值</small>
-            </div>
-
-            <!-- 时间设置 -->
-            <div class="input-group">
-                <label>时间</label>
-                <input type="text" id="times" list="timeList" placeholder="输入时间" value="60s">
-                <datalist id="timeList">
-                    <option value="60s">
-                    <option value="120s">
-                    <option value="180s">
-                </datalist>
-            </div>
-
-            <!-- 温度偏移量 -->
-            <div class="input-group">
-                <label>温度偏移量 (°C)</label>
-                <input type="number" id="tempOffset" step="0.1" value="0" 
-                       placeholder="如：-1.0" 
-                       title="导出数据时应用的温度偏移量。例如：实际温度20°C，显示21°C，输入-1修正">
-                <small style="color: #999; font-size: 11px;">用于修正导出数据的温度值</small>
-            </div>
-
-            <!-- 最大温差显示 -->
-            <div class="info-display">
-                <label>最大温差：</label>
-                <span id="maxTempDisplay">--</span>
-            </div>
-
-            <!-- 计量功能 -->
-            <div class="input-group">
-                <label style="display: flex; align-items: center; cursor: pointer;">
-                    <input type="checkbox" id="measurementMode" style="margin-right: 8px;">
-                    启用计量模式
-                </label>
-            </div>
-        </div>
-
-        <!-- 实际电流详细信息（可折叠） -->
-        <div class="current-detail-container">
-            <div class="collapse-header" id="currentDetailHeader">
-                <span class="collapse-icon" id="currentDetailIcon">▶</span>
-                <span class="collapse-title">实际电流详情</span>
-            </div>
-            <div class="collapse-content" id="currentDetailContent" style="display: none;">
-                <div class="current-detail-info">
-                    <div class="detail-item">
-                        <label>设置的电流值：</label>
-                        <span id="detailSetCurrent">--</span>
+            <main class="main-view-panel">
+                <div class="heatmap-container">
+                    <div class="main-view-header">
+                        <div class="view-controls">
+                            <button class="view-btn" id="view2DBtn">
+                                <span class="icon">2D</span>
+                                <span>2D视图</span>
+                            </button>
+                            <button class="view-btn active" id="view3DBtn">
+                                <span class="icon">3D</span>
+                                <span>3D视图</span>
+                            </button>
+                        </div>
+                        <div class="view-toolbar">
+                            <button class="tool-btn" id="zoomInBtn" title="放大">＋</button>
+                            <button class="tool-btn" id="zoomOutBtn" title="缩小">−</button>
+                            <button class="tool-btn text-tool" id="fitViewBtn" title="适应窗口">Fit</button>
+                            <button class="tool-btn text-tool" id="resetViewBtn" title="恢复初始视角">Reset</button>
+                        </div>
                     </div>
-                    <div class="detail-item">
-                        <label>电流偏移量：</label>
-                        <span id="detailCurrentOffset">--</span>
-                    </div>
-                    <div class="detail-item highlight">
-                        <label>实际发送电流：</label>
-                        <span id="detailActualCurrent">--</span>
-                    </div>
-                    <div class="detail-item">
-                        <label>计算最大电流：</label>
-                        <span id="detailMaxCurrent">--</span>
-                    </div>
-                    <div class="detail-item" id="detailRealtimeCurrent" style="display: none;">
-                        <label>实时测量电流：</label>
-                        <span id="detailRealtimeValue">--</span>
+                    <div class="visual-stage">
+                        <div id="heatmap" class="heatmap-canvas">
+                            <div id="heatmap2d" style="display: none;"></div>
+                            <div id="heatmap3d"></div>
+                            <div id="heatmapEmptyState" class="heatmap-empty-state">
+                                <strong>等待温度数据 / 请开始测试</strong>
+                                <span>24 x 32 点位布局，色标：温升（℃）</span>
+                            </div>
+                        </div>
+                        <div class="color-scale">
+                            <div class="color-scale-label">温升（℃）</div>
+                            <div class="color-scale-bar" id="colorScale"></div>
+                            <div class="color-scale-values">
+                                <span>0</span>
+                                <span>6</span>
+                            </div>
+                        </div>
                     </div>
                 </div>
-            </div>
-        </div>
+            </main>
 
-        <!-- 进度条 -->
-        <div class="progress-container" id="progressContainer" style="display: none;">
-            <div class="progress-bar">
-                <div class="progress-fill" id="progressFill"></div>
-            </div>
-            <div class="progress-text" id="progressText">0%</div>
-        </div>
-
-        <!-- 热力图区域 -->
-        <div class="heatmap-container">
-            <!-- 视图切换按钮 -->
-            <div class="view-controls">
-                <button class="view-btn" id="view2DBtn">
-                    <span class="icon">2D</span>
-                    <span>2D视图</span>
-                </button>
-                <button class="view-btn active" id="view3DBtn">
-                    <span class="icon">3D</span>
-                    <span>3D视图</span>
-                </button>
-            </div>
-            <div id="heatmap" class="heatmap-canvas">
-                <!-- 2D视图 -->
-                <div id="heatmap2d" style="display: none;"></div>
-                <!-- 3D视图（默认显示） -->
-                <div id="heatmap3d"></div>
-            </div>
-            <div class="color-scale">
-                <div class="color-scale-label">温差 (°C)</div>
-                <div class="color-scale-bar" id="colorScale"></div>
-                <div class="color-scale-values">
-                    <span>0</span>
-                    <span>6</span>
+            <aside class="result-panel">
+                <div class="panel-title">结果区</div>
+                <div class="result-row">
+                    <span>测试状态</span>
+                    <strong id="resultTestStatus">待开始</strong>
                 </div>
+                <div class="result-row">
+                    <span>当前最高温升</span>
+                    <strong id="currentMaxRiseValue">--</strong>
+                </div>
+                <div class="result-row stacked">
+                    <span>当前最高温升点</span>
+                    <strong id="currentMaxRisePoint">--</strong>
+                </div>
+                <div class="result-row">
+                    <span>全程最高温升</span>
+                    <strong id="sessionMaxRiseValue">--</strong>
+                </div>
+                <div class="result-row stacked">
+                    <span>全程最高温升点</span>
+                    <strong id="sessionMaxRisePoint">--</strong>
+                </div>
+                <div class="result-row stacked">
+                    <span>全程最高温升出现时间</span>
+                    <strong id="sessionMaxRiseTime">--</strong>
+                </div>
+                <div class="result-row">
+                    <span>判定结果</span>
+                    <strong id="passFailStatus" class="status-pending">未判定</strong>
+                </div>
+                <div class="result-row">
+                    <span>判定阈值</span>
+                    <strong id="thresholdDisplay">未配置</strong>
+                </div>
+                <div class="top-rise-block">
+                    <div class="sub-title">Top 5 温升点</div>
+                    <ol id="topRisePointsList" class="top-rise-list">
+                        <li class="empty-list-item">暂无温度数据</li>
+                    </ol>
+                </div>
+            </aside>
+        </div>
+
+        <div class="bottom-data-panel">
+            <div class="progress-container" id="progressContainer" style="display: none;">
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill"></div>
+                </div>
+                <div class="progress-text" id="progressText">0%</div>
             </div>
+
+            <section class="data-card trend-card">
+                <div class="data-card-header">实时温升趋势</div>
+                <div class="empty-state">暂无趋势数据</div>
+            </section>
+
+            <section class="data-card current-card">
+                <div class="current-detail-container">
+                    <div class="collapse-header" id="currentDetailHeader">
+                        <span class="collapse-icon" id="currentDetailIcon">▶</span>
+                        <span class="collapse-title">实际电流详情</span>
+                    </div>
+                    <div class="collapse-content" id="currentDetailContent" style="display: none;">
+                        <div class="current-detail-info">
+                            <div class="detail-item">
+                                <label>设置的电流值：</label>
+                                <span id="detailSetCurrent">--</span>
+                            </div>
+                            <div class="detail-item">
+                                <label>电流偏移量：</label>
+                                <span id="detailCurrentOffset">--</span>
+                            </div>
+                            <div class="detail-item highlight">
+                                <label>实际发送电流：</label>
+                                <span id="detailActualCurrent">--</span>
+                            </div>
+                            <div class="detail-item">
+                                <label>计算最大电流：</label>
+                                <span id="detailMaxCurrent">--</span>
+                            </div>
+                            <div class="detail-item" id="detailRealtimeCurrent" style="display: none;">
+                                <label>实时测量电流：</label>
+                                <span id="detailRealtimeValue">--</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="data-card log-card">
+                <div class="data-card-header">测试日志</div>
+                <div class="empty-state">暂无测试日志</div>
+            </section>
+
+            <section class="data-card table-card">
+                <div class="data-card-header">数据表</div>
+                <div class="empty-state">暂无温升数据表</div>
+            </section>
+
+            <section class="data-card export-card">
+                <div class="data-card-header">报告导出 / 数据导出</div>
+                <div class="export-actions">
+                    <button class="toolbar-btn compact" id="bottomExportReportBtn">报告导出</button>
+                    <button class="toolbar-btn compact" id="bottomExportDataBtn">数据导出</button>
+                </div>
+            </section>
         </div>
     </div>
 
@@ -239,4 +335,3 @@
     <script type="module" src="js/main.js"></script>
 </body>
 </html>
-

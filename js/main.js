@@ -6,6 +6,10 @@ import { showMessage, formatTimestamp, formatFilenameTimestamp, deepClone } from
 import HeatmapViewer from './heatmap.js';
 import Heatmap3D from './heatmap3d.js';
 import { generatePDFReport, exportToCSV } from './report.js';
+import {
+    computeTemperatureRiseResults,
+    computeTemperatureRiseMatrix
+} from './temperatureRise.js';
 
 // 全局状态
 let heatmapViewer = null;
@@ -19,7 +23,12 @@ let currentDate = '';
 let currentTestParams = {};
 let progressBar = null;
 let tempReadingTimer = null; // 测试结束后持续读取温度定时器
-let maxTempDiffData = null; // 记录6秒内最大温差数据
+let sessionMaxRiseData = null; // 记录6秒内每个点最高温升对应的原始温度数据
+let baselineInfo = null;
+let latestTemperatureRiseResults = null;
+let sessionTemperatureRiseResults = null;
+let testStartTime = null;
+let elapsedTimer = null;
 
 // 初始化
 document.addEventListener('DOMContentLoaded', () => {
@@ -78,6 +87,8 @@ function bindEventListeners() {
     // 报告导出按钮
     document.getElementById('exportReportBtn').addEventListener('click', handleExportReport);
     document.getElementById('exportDataBtn').addEventListener('click', handleExportData);
+    document.getElementById('bottomExportReportBtn')?.addEventListener('click', handleExportReport);
+    document.getElementById('bottomExportDataBtn')?.addEventListener('click', handleExportData);
     document.getElementById('readTempBtn').addEventListener('click', handleReadTemp);
     
     // 输入验证
@@ -95,6 +106,22 @@ function bindEventListeners() {
     
     // 绑定视图切换功能
     bindViewToggle();
+    
+    // 绑定视图工具栏
+    bindViewTools();
+    
+    // 阈值为空时默认不判定；输入后重新计算显示状态
+    document.getElementById('tempRiseThreshold')?.addEventListener('input', () => {
+        if (heatmap3D?.data && baselineInfo) {
+            updateTemperatureRiseResults(heatmap3D.data, { sampleTime: formatTimestamp() });
+        } else {
+            updateResultPanel();
+        }
+    });
+    
+    updateResultPanel();
+    updateStatusBar();
+    updateHeatmapEmptyState();
 }
 
 /**
@@ -111,6 +138,16 @@ function bindViewToggle() {
     if (view3DBtn) {
         view3DBtn.addEventListener('click', () => switchView('3d'));
     }
+}
+
+/**
+ * 绑定2D/3D视图工具栏
+ */
+function bindViewTools() {
+    document.getElementById('zoomInBtn')?.addEventListener('click', () => heatmap3D?.zoomIn());
+    document.getElementById('zoomOutBtn')?.addEventListener('click', () => heatmap3D?.zoomOut());
+    document.getElementById('fitViewBtn')?.addEventListener('click', () => heatmap3D?.fitView());
+    document.getElementById('resetViewBtn')?.addEventListener('click', () => heatmap3D?.resetView());
 }
 
 /**
@@ -131,17 +168,18 @@ function switchView(view) {
         view2DBtn.classList.add('active');
         view3DBtn.classList.remove('active');
         
-        // 确保2D视图有数据（从3D视图同步）
-        if (heatmap3D && heatmap3D.data) {
-            if (heatmapViewer) {
+        requestAnimationFrame(() => {
+            // 确保2D视图有数据（从3D视图同步）
+            if (heatmap3D && heatmap3D.data && heatmapViewer) {
                 // 使用setTemperatureData来正确设置数据
                 heatmapViewer.setTemperatureData(heatmap3D.data, false);
-                // 手动设置offset和firstAverage以保持一致
-                heatmapViewer.offset = heatmap3D.offset;
-                heatmapViewer.firstAverage = heatmap3D.firstAverage;
+                heatmapViewer.setBaselineInfo(heatmap3D.getBaselineInfo());
+            }
+            if (heatmapViewer) {
+                heatmapViewer.handleResize();
                 heatmapViewer.draw();
             }
-        }
+        });
     } else {
         // 切换到3D视图
         heatmap2d.style.display = 'none';
@@ -150,10 +188,25 @@ function switchView(view) {
         view3DBtn.classList.add('active');
         
         // 确保3D渲染器尺寸正确
-        if (heatmap3D && heatmap3D.handleResize) {
-            heatmap3D.handleResize();
-        }
+        requestAnimationFrame(() => {
+            if (heatmap3D && heatmap3D.handleResize) {
+                heatmap3D.handleResize();
+                heatmap3D.needsUpdate = true;
+            }
+        });
     }
+    
+    updateViewToolState();
+    updateHeatmapEmptyState();
+}
+
+function updateViewToolState() {
+    const buttons = ['zoomInBtn', 'zoomOutBtn', 'fitViewBtn', 'resetViewBtn']
+        .map((id) => document.getElementById(id))
+        .filter(Boolean);
+    buttons.forEach((button) => {
+        button.disabled = currentView !== '3d';
+    });
 }
 
 /**
@@ -233,6 +286,7 @@ async function handleConnect() {
         document.getElementById('startTestBtn').disabled = false;
         document.getElementById('readTempBtn').disabled = false;
         
+        updateStatusBar({ dataStatus: '待采集', alarmStatus: '正常' });
         showMessage('连接成功', '设备已连接', 'success');
     } else {
         console.error('❌ 串口连接失败');
@@ -263,6 +317,10 @@ async function handleDisconnect() {
     document.getElementById('readTempBtn').disabled = true;
     document.getElementById('exportReportBtn').disabled = true;
     document.getElementById('exportDataBtn').disabled = true;
+    lockTestParameters(false);
+    stopElapsedTimer();
+    testStartTime = null;
+    updateStatusBar({ dataStatus: '未连接', alarmStatus: '正常' });
     
     // 隐藏进度条
     if (progressBar) {
@@ -301,8 +359,12 @@ function handleStartTest() {
     labelError = true;
     currentDate = formatTimestamp();
     
-    // 清除之前的最大温差数据
-    maxTempDiffData = null;
+    // 清除之前的最高温升数据
+    sessionMaxRiseData = null;
+    baselineInfo = null;
+    latestTemperatureRiseResults = null;
+    sessionTemperatureRiseResults = null;
+    updateResultPanel();
     if (tempReadingTimer) {
         clearInterval(tempReadingTimer);
         tempReadingTimer = null;
@@ -318,6 +380,10 @@ function handleStartTest() {
         electric: document.getElementById('electric').value,
         times: document.getElementById('times').value
     };
+    
+    lockTestParameters(true);
+    startElapsedTimer();
+    updateStatusBar({ dataStatus: '等待参数设置', alarmStatus: '正常' });
     
     // 开始参数设置流程
     startParameterSetting().catch(error => {
@@ -341,6 +407,7 @@ async function startParameterSetting() {
     // 验证电流值范围
     if (electric <= 0 || electric > 5000) {
         showMessage('错误', `电流值超出范围: ${electric}mA (有效范围: 1-5000mA)`);
+        abortTestStart();
         return;
     }
     
@@ -354,6 +421,7 @@ async function startParameterSetting() {
     // 验证调整后的电流值
     if (adjustedElectric <= 0) {
         showMessage('错误', `调整后的电流值无效: ${adjustedElectric}mA (电流 + 偏移量必须 > 0)`);
+        abortTestStart();
         return;
     }
     
@@ -380,6 +448,7 @@ async function startParameterSetting() {
     if (!frame) {
         console.error('构建参数设置帧失败');
         showMessage('错误', '无法构建参数设置帧，请检查输入值');
+        abortTestStart();
         return;
     }
     
@@ -397,7 +466,16 @@ async function startParameterSetting() {
     } else {
         console.error('发送参数设置命令失败');
         showMessage('发送失败', '无法发送参数设置命令，请检查串口连接');
+        abortTestStart();
     }
+}
+
+function abortTestStart() {
+    isStartElec = false;
+    lockTestParameters(false);
+    stopElapsedTimer();
+    updateStatusBar({ dataStatus: '参数设置失败', alarmStatus: '正常' });
+    updateResultPanel();
 }
 
 /**
@@ -425,6 +503,181 @@ function updateRealtimeCurrent(current) {
     }
 }
 
+function getConfiguredThreshold() {
+    const input = document.getElementById('tempRiseThreshold');
+    const rawValue = input?.value.trim() || '';
+    if (!rawValue) return undefined;
+    
+    const threshold = Number(rawValue);
+    return Number.isFinite(threshold) ? threshold : undefined;
+}
+
+function getTemperatureOffsetForExport() {
+    const input = document.getElementById('tempOffset');
+    return Number(input?.value) || 0;
+}
+
+function updateTemperatureRiseResults(temperatureMatrix, { sampleTime = formatTimestamp() } = {}) {
+    if (!temperatureMatrix || !baselineInfo) {
+        updateResultPanel();
+        return null;
+    }
+    
+    latestTemperatureRiseResults = computeTemperatureRiseResults(temperatureMatrix, baselineInfo, {
+        previousSessionResult: sessionTemperatureRiseResults,
+        sampleTime,
+        threshold: getConfiguredThreshold(),
+        temperatureOffset: getTemperatureOffsetForExport(),
+        applyTemperatureOffsetToResult: false
+    });
+    sessionTemperatureRiseResults = latestTemperatureRiseResults;
+    
+    updateResultPanel();
+    return latestTemperatureRiseResults;
+}
+
+function updateResultPanel() {
+    const result = latestTemperatureRiseResults;
+    
+    setText('resultTestStatus', getCurrentTestStatusText());
+    setText('currentMaxRiseValue', formatRise(result?.currentMaxRise));
+    setText('currentMaxRisePoint', formatRisePoint(result?.currentMaxRisePoint));
+    setText('sessionMaxRiseValue', formatRise(result?.sessionMaxRise));
+    setText('sessionMaxRisePoint', formatRisePoint(result?.sessionMaxRisePoint));
+    setText('sessionMaxRiseTime', result?.sessionMaxRiseTime || '--');
+    setText('passFailStatus', result?.passFailStatus || '未判定');
+    setText('thresholdDisplay', result?.thresholdConfigured ? `${result.threshold.toFixed(2)}℃` : '未配置');
+    setText('maxTempDisplay', result
+        ? `最高温升：${result.sessionMaxRise.toFixed(2)}℃（${formatRisePoint(result.sessionMaxRisePoint)}）`
+        : '--');
+    
+    const passFailEl = document.getElementById('passFailStatus');
+    if (passFailEl) {
+        passFailEl.classList.remove('status-pass', 'status-fail', 'status-pending');
+        passFailEl.classList.add(result?.passFailStatus === '合格'
+            ? 'status-pass'
+            : result?.passFailStatus === '不合格'
+                ? 'status-fail'
+                : 'status-pending');
+    }
+    
+    const list = document.getElementById('topRisePointsList');
+    if (list) {
+        list.innerHTML = '';
+        const points = result?.currentTopRisePoints || [];
+        if (points.length === 0) {
+            const item = document.createElement('li');
+            item.className = 'empty-list-item';
+            item.textContent = '暂无温度数据';
+            list.appendChild(item);
+        } else {
+            points.forEach((point) => {
+                const item = document.createElement('li');
+                item.innerHTML = `
+                    <span>${point.pointId}，行 ${point.position.row}，列 ${point.position.col}</span>
+                    <strong>${point.temperatureRise.toFixed(2)}℃</strong>
+                `;
+                list.appendChild(item);
+            });
+        }
+    }
+}
+
+function getCurrentTestStatusText() {
+    if (tempReadingTimer) return '采集中';
+    if (isStartElec) return '测试中';
+    if (latestTemperatureRiseResults) return '有数据';
+    return '待开始';
+}
+
+function updateStatusBar({ dataStatus, alarmStatus } = {}) {
+    setText('statusDevice', isSerialConnected() ? '在线' : '离线');
+    setText('statusTest', getCurrentTestStatusText());
+    setText('statusCurrent', document.getElementById('detailRealtimeValue')?.textContent || '--');
+    setText('statusElapsed', formatElapsedTime());
+    if (dataStatus) setText('statusData', dataStatus);
+    if (alarmStatus) setText('statusAlarm', alarmStatus);
+}
+
+function startElapsedTimer() {
+    stopElapsedTimer();
+    testStartTime = Date.now();
+    elapsedTimer = setInterval(() => updateStatusBar(), 500);
+    updateStatusBar({ dataStatus: '等待温度数据', alarmStatus: '正常' });
+}
+
+function stopElapsedTimer() {
+    if (elapsedTimer) {
+        clearInterval(elapsedTimer);
+        elapsedTimer = null;
+    }
+}
+
+function formatElapsedTime() {
+    if (!testStartTime) return '00:00';
+    const elapsedSeconds = Math.max(0, Math.floor((Date.now() - testStartTime) / 1000));
+    const minutes = String(Math.floor(elapsedSeconds / 60)).padStart(2, '0');
+    const seconds = String(elapsedSeconds % 60).padStart(2, '0');
+    return `${minutes}:${seconds}`;
+}
+
+function lockTestParameters(locked) {
+    [
+        'peopleTest',
+        'reportCode',
+        'thickness',
+        'electric',
+        'times',
+        'currentOffset',
+        'tempOffset',
+        'tempRiseThreshold',
+        'measurementMode'
+    ].forEach((id) => {
+        const element = document.getElementById(id);
+        if (element) element.disabled = locked;
+    });
+}
+
+function formatRise(value) {
+    return Number.isFinite(value) ? `${value.toFixed(2)}℃` : '--';
+}
+
+function formatRisePoint(point) {
+    if (!point) return '--';
+    return `${point.pointId}，行 ${point.position.row}，列 ${point.position.col}`;
+}
+
+function setText(id, text) {
+    const element = document.getElementById(id);
+    if (element) element.textContent = text;
+}
+
+function sync2DHeatmap(temperatureMatrix) {
+    if (!heatmapViewer || !temperatureMatrix) return;
+    
+    if (baselineInfo) {
+        heatmapViewer.setBaselineInfo(baselineInfo);
+    }
+    heatmapViewer.setTemperatureData(temperatureMatrix, false);
+    if (currentView === '2d') {
+        heatmapViewer.requestResizeAndDraw();
+    }
+    updateHeatmapEmptyState();
+}
+
+function updateHeatmapEmptyState() {
+    const emptyState = document.getElementById('heatmapEmptyState');
+    if (!emptyState) return;
+    
+    const shouldShow = currentView === '3d' && !heatmap3D?.mesh;
+    emptyState.style.display = shouldShow ? 'flex' : 'none';
+    
+    const title = emptyState.querySelector('strong');
+    if (title) {
+        title.textContent = baselineInfo ? '基准已建立，等待温升数据' : '等待温度数据 / 请开始测试';
+    }
+}
+
 /**
  * 处理停止测试
  */
@@ -434,6 +687,7 @@ async function handleStopTest() {
     
     if (sent) {
         console.log('发送停止测试命令成功');
+        updateStatusBar({ dataStatus: '停止中', alarmStatus: '正常' });
     } else {
         console.error('发送停止测试命令失败');
         showMessage('发送失败', '无法发送停止命令，请检查串口连接');
@@ -458,6 +712,7 @@ async function handleReadTemp() {
     
     if (sent) {
         console.log('发送温度读取命令成功（独立读取操作）');
+        updateStatusBar({ dataStatus: '读取温度', alarmStatus: '正常' });
         
         // 如果启用计量模式，在收到数据后显示平均值
         const measurementModeEnabled = document.getElementById('measurementMode')?.checked || false;
@@ -509,6 +764,9 @@ function handleAlarm(value, msg) {
         progressBar.container.style.display = 'none';
         
         // 显示报警信息
+        updateStatusBar({ dataStatus: '已停止', alarmStatus: msg });
+        lockTestParameters(false);
+        stopElapsedTimer();
         showMessage('报警', `设备错误类型：${msg}`, 'warning');
     }
 }
@@ -518,6 +776,7 @@ function handleAlarm(value, msg) {
  */
 async function handleParameterSet() {
     console.log('参数设置完成');
+    updateStatusBar({ dataStatus: '读取基准温度', alarmStatus: '正常' });
     
     // 首次读取温度（在测试流程中）
     firstReadTemp = true;
@@ -548,8 +807,9 @@ function handleElecState(state) {
     } else if (state === 0x03 && labelError) {
         console.log('设备已断电，开始6秒持续读取温度');
         
-        // 清空最大温差数据
-        maxTempDiffData = null;
+        // 清空最高温升数据
+        sessionMaxRiseData = null;
+        updateStatusBar({ dataStatus: '持续采集温度', alarmStatus: '正常' });
         
         // 开始6秒持续读取温度
         startContinuousTempReading();
@@ -603,18 +863,19 @@ async function readTemperatureOnce() {
 function finishTest() {
     console.log('6秒持续读取完成，测试结束');
     
-    // 计算并显示最大温差
-    if (maxTempDiffData) {
-        heatmap3D.setTemperatureData(maxTempDiffData, false);
-        
-        const maxTemp = heatmap3D.getMaxTemperature();
-        document.getElementById('maxTempDisplay').textContent = 
-            `最大温差：${maxTemp.value.toFixed(2)}°C（行${maxTemp.row} 列${maxTemp.col}）`;
+    // 显示全程最高温升对应的数据
+    if (sessionMaxRiseData) {
+        heatmap3D.setTemperatureData(sessionMaxRiseData, false);
+        sync2DHeatmap(sessionMaxRiseData);
+        updateResultPanel();
     }
     
     
     // 隐藏实时电流显示
     updateRealtimeCurrent(null);
+    lockTestParameters(false);
+    stopElapsedTimer();
+    updateStatusBar({ dataStatus: '测试完成', alarmStatus: '正常' });
     
     // 启用数据导出按钮
     document.getElementById('exportDataBtn').disabled = false;
@@ -632,6 +893,7 @@ function finishTest() {
 function handleElecData(current, time) {
     // 更新实时电流详情（折叠区域中）
     updateRealtimeCurrent(current);
+    updateStatusBar({ dataStatus: '放电中', alarmStatus: '正常' });
     
     // 更新进度条
     updateProgressBar(time);
@@ -670,8 +932,12 @@ function handleDischargeControl(success) {
         console.log('放电成功');
         document.getElementById('stopTestBtn').disabled = false;
         document.getElementById('exportReportBtn').disabled = true;
+        updateStatusBar({ dataStatus: '放电中', alarmStatus: '正常' });
     } else {
         console.log('放电失败');
+        lockTestParameters(false);
+        stopElapsedTimer();
+        updateStatusBar({ dataStatus: '放电失败', alarmStatus: '正常' });
     }
 }
 
@@ -696,6 +962,10 @@ async function handleTemperatureData(temperatureMatrix) {
     if (firstReadTemp && isStartElec) {
         // 这是"开始测试"流程中的首次读取，设置初始温度并开始放电
         heatmap3D.setTemperatureData(temperatureMatrix, true);
+        baselineInfo = heatmap3D.getBaselineInfo();
+        sync2DHeatmap(temperatureMatrix);
+        updateTemperatureRiseResults(temperatureMatrix, { sampleTime: formatTimestamp() });
+        updateStatusBar({ dataStatus: '基准已建立', alarmStatus: '正常' });
         firstReadTemp = false;
         
         // 启用数据导出按钮（首次数据也可以导出）
@@ -712,58 +982,52 @@ async function handleTemperatureData(temperatureMatrix) {
     } else if (!isStartElec) {
         // 这是独立的"读取温度"操作，不开始测试
         heatmap3D.setTemperatureData(temperatureMatrix, false);
+        sync2DHeatmap(temperatureMatrix);
+        updateTemperatureRiseResults(temperatureMatrix, { sampleTime: formatTimestamp() });
         
         // 启用数据导出按钮
         document.getElementById('exportDataBtn').disabled = false;
+        updateStatusBar({ dataStatus: '读取完成', alarmStatus: '正常' });
         
         console.log('读取温度完成（独立操作，不开始测试）');
     } else {
         // 后续读取（在6秒持续读取过程中）
         if (tempReadingTimer) {
-            // 6秒持续读取过程中，对比并保存最大温差数据
-            updateMaxTempDiff(temperatureMatrix);
+            // 6秒持续读取过程中，对比并保存最高温升数据
+            updateSessionMaxRiseData(temperatureMatrix);
         } else {
             // 正常的后续读取（非测试流程）
             heatmap3D.setTemperatureData(temperatureMatrix, false);
-            
-            // 获取最大温差
-            const maxTemp = heatmap3D.getMaxTemperature();
-            document.getElementById('maxTempDisplay').textContent = 
-                `最大温差：${maxTemp.value.toFixed(2)}°C（行${maxTemp.row} 列${maxTemp.col}）`;
+            sync2DHeatmap(temperatureMatrix);
+            updateTemperatureRiseResults(temperatureMatrix, { sampleTime: formatTimestamp() });
+            updateStatusBar({ dataStatus: '温度已更新', alarmStatus: '正常' });
         }
     }
 }
 
 /**
- * 更新6秒内的最大温差数据
+ * 更新6秒内每个点的最高温升数据
  */
-function updateMaxTempDiff(temperatureMatrix) {
-    // 暂时设置到热力图以计算温差
-    const originalData = heatmap3D.data;
-    const originalOffset = heatmap3D.offset;
-    const originalFirstAverage = heatmap3D.firstAverage;
+function updateSessionMaxRiseData(temperatureMatrix) {
+    if (!baselineInfo) return;
     
     heatmap3D.setTemperatureData(temperatureMatrix, false);
-    const currentTempDiff = heatmap3D.calculateTemperatureDiff();
+    sync2DHeatmap(temperatureMatrix);
+    updateTemperatureRiseResults(temperatureMatrix, { sampleTime: formatTimestamp() });
+    updateStatusBar({ dataStatus: '持续采集温度', alarmStatus: '正常' });
     
-    // 恢复热力图数据
-    heatmap3D.data = originalData;
-    heatmap3D.offset = originalOffset;
-    heatmap3D.firstAverage = originalFirstAverage;
+    const currentRise = computeTemperatureRiseMatrix(temperatureMatrix, baselineInfo);
     
-    // 对比并保存最大温差
-    if (!maxTempDiffData) {
-        maxTempDiffData = deepClone(temperatureMatrix);
-    } else {
-        // 对比每个点的温差，保存温差最大的数据
-        for (let row = 0; row < 24; row++) {
-            for (let col = 0; col < 32; col++) {
-                const currentDiff = currentTempDiff[row][col];
-                const savedDiff = heatmap3D.calculateTemperatureDiffForPoint(maxTempDiffData, row, col);
-                
-                if (currentDiff > savedDiff) {
-                    maxTempDiffData[row][col] = temperatureMatrix[row][col];
-                }
+    if (!sessionMaxRiseData) {
+        sessionMaxRiseData = deepClone(temperatureMatrix);
+        return;
+    }
+    
+    const savedRise = computeTemperatureRiseMatrix(sessionMaxRiseData, baselineInfo);
+    for (let row = 0; row < 24; row++) {
+        for (let col = 0; col < 32; col++) {
+            if (currentRise[row][col] > savedRise[row][col]) {
+                sessionMaxRiseData[row][col] = temperatureMatrix[row][col];
             }
         }
     }
@@ -778,7 +1042,14 @@ async function handleExportReport(isAutoSave = false) {
         return;
     }
     
-    const maxTemp = heatmap3D.getMaxTemperature();
+    const resultForReport = sessionTemperatureRiseResults || latestTemperatureRiseResults;
+    const maxRiseInfo = resultForReport ? {
+        value: resultForReport.sessionMaxRise,
+        pointId: resultForReport.sessionMaxRisePointId,
+        row: resultForReport.sessionMaxRisePosition?.row,
+        col: resultForReport.sessionMaxRisePosition?.col,
+        time: resultForReport.sessionMaxRiseTime
+    } : heatmap3D.getMaxRise();
     
     // 获取3D渲染器用于PDF导出
     const heatmap3d = document.getElementById('heatmap3d');
@@ -791,9 +1062,10 @@ async function handleExportReport(isAutoSave = false) {
         thickness: `${currentTestParams.thickness || 0}mm`,
         electric: currentTestParams.electric || '',
         times: currentTestParams.times || '',
-        maxTempInfo: maxTemp,
+        maxRiseInfo,
         heatmapData: canvasElement,
-        tempDiffMatrix: heatmap3D.getTemperatureDiffMatrix(),
+        tempRiseMatrix: heatmap3D.getTemperatureRiseMatrix(),
+        temperatureRiseResults: resultForReport,
         isAutoSave: isAutoSave
     };
     
@@ -888,4 +1160,3 @@ function validateTimeInput(event) {
 
 // 导出
 export default {};
-

@@ -20,7 +20,7 @@ async function generatePDFReport(params) {
         thickness,
         electric,
         times,
-        maxTempInfo,
+        maxRiseInfo,
         heatmapData,
         isAutoSave = false
     } = params;
@@ -84,8 +84,10 @@ async function generatePDFReport(params) {
     doc.text(`电流: ${electric}`, margin + 50, yOffset);
     doc.text(`时间: ${times}`, margin + 100, yOffset);
     
-    if (maxTempInfo) {
-        doc.text(`最大温差: ${maxTempInfo.value.toFixed(2)}°C (行${maxTempInfo.row} 列${maxTempInfo.col})`, margin + 150, yOffset);
+    if (maxRiseInfo) {
+        const pointText = maxRiseInfo.pointId ? `${maxRiseInfo.pointId} ` : '';
+        const timeText = maxRiseInfo.time ? ` 时间${maxRiseInfo.time}` : '';
+        doc.text(`最高温升: ${maxRiseInfo.value.toFixed(2)}°C (${pointText}行${maxRiseInfo.row} 列${maxRiseInfo.col}${timeText})`, margin + 150, yOffset);
     }
     
     yOffset += 20;
@@ -99,8 +101,8 @@ async function generatePDFReport(params) {
     const tableStartY = yOffset;
     
     // 绘制表格
-    if (params.tempDiffMatrix) {
-        const tempDiffMatrix = params.tempDiffMatrix;
+    if (params.tempRiseMatrix) {
+        const tempRiseMatrix = params.tempRiseMatrix;
         
         for (let row = 0; row < 24; row++) {
             for (let col = 0; col < 32; col++) {
@@ -114,7 +116,7 @@ async function generatePDFReport(params) {
                 doc.rect(x, y, cellWidth, cellHeight);
                 
                 // 绘制数值
-                const value = tempDiffMatrix[row][col];
+                const value = tempRiseMatrix[row][col];
                 doc.text(value.toFixed(2).toString(), x + cellWidth / 2, y + cellHeight / 2 + 2, {
                     align: 'center',
                     verticalAlign: 'middle'
@@ -314,4 +316,3 @@ export {
     calculateTemperatureAverage,
     applyMeasurementMode
 };
-
