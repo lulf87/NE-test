@@ -29,35 +29,26 @@
     <div class="main-container">
         <!-- 工具栏 -->
         <div class="toolbar">
-            <!-- 连接状态指示灯 -->
-            <div class="connection-indicator">
-                <div class="led" id="ledIndicator"></div>
-                <span class="led-label">离线</span>
-            </div>
-            
             <div class="status-strip">
-                <div class="status-chip">
-                    <span>设备连接</span>
-                    <strong id="statusDevice">离线</strong>
+                <div class="status-chip status-chip-led">
+                    <div class="led" id="ledIndicator"></div>
+                    <span>设备</span>
+                    <strong id="statusDevice" class="led-label">离线</strong>
                 </div>
                 <div class="status-chip">
-                    <span>测试状态</span>
+                    <span>测试</span>
                     <strong id="statusTest">待开始</strong>
                 </div>
                 <div class="status-chip">
-                    <span>当前电流</span>
+                    <span>电流</span>
                     <strong id="statusCurrent">--</strong>
                 </div>
                 <div class="status-chip">
-                    <span>已测试时间</span>
+                    <span>计时</span>
                     <strong id="statusElapsed">00:00</strong>
                 </div>
-                <div class="status-chip">
-                    <span>数据采集</span>
-                    <strong id="statusData">待采集</strong>
-                </div>
                 <div class="status-chip alarm-chip">
-                    <span>异常/报警</span>
+                    <span>报警</span>
                     <strong id="statusAlarm">正常</strong>
                 </div>
             </div>
@@ -68,7 +59,7 @@
                 </svg>
                 <span>连接</span>
             </button>
-            
+
             <button class="toolbar-btn" id="disconnectBtn" disabled>
                 <svg class="icon" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M9 21h6V3H9v18zm2-16h2v16h-2V5zM3 3h2v18H3V3zm16 0h2v18h-2V3z"/>
@@ -150,35 +141,35 @@
                         <option value="180s">
                     </datalist>
                 </div>
-                <div class="input-group">
-                    <label>电流偏移量 (mA)</label>
-                    <input type="number" id="currentOffset" step="1" value="0" 
-                           placeholder="如：70" 
-                           title="设置电流时应用的偏移量。例如：设置1500mA，实测1430mA，输入70后实际会发送1570mA">
-                    <small>用于修正设备输出的电流值</small>
-                </div>
-                <div class="input-group">
-                    <label>温度偏移量 (℃)</label>
-                    <input type="number" id="tempOffset" step="0.1" value="0" 
-                           placeholder="如：-1.0" 
-                           title="导出数据时应用的温度偏移量。例如：实际温度20℃，显示21℃，输入-1修正">
-                    <small>仅用于导出数据修正</small>
-                </div>
-                <div class="input-group">
-                    <label>判定阈值（℃）</label>
-                    <input type="number" id="tempRiseThreshold" step="0.1" placeholder="未配置">
-                    <small>为空时显示未判定</small>
-                </div>
-                <div class="info-display">
-                    <label>最高温升：</label>
-                    <span id="maxTempDisplay">--</span>
-                </div>
-                <div class="input-group advanced-setting">
-                    <label>
-                        <input type="checkbox" id="measurementMode">
-                        计量模式 / 高级设置
-                    </label>
-                </div>
+                <span id="maxTempDisplay" class="legacy-result-summary" hidden>--</span>
+                <details class="advanced-settings">
+                    <summary>高级设置</summary>
+                    <div class="input-group">
+                        <label>电流偏移量 (mA)</label>
+                        <input type="number" id="currentOffset" step="1" value="0"
+                               placeholder="如：70"
+                               title="设置电流时应用的偏移量。例如：设置1500mA，实测1430mA，输入70后实际会发送1570mA">
+                        <small>用于修正设备输出的电流值</small>
+                    </div>
+                    <div class="input-group">
+                        <label>温度偏移量 (℃)</label>
+                        <input type="number" id="tempOffset" step="0.1" value="0"
+                               placeholder="如：-1.0"
+                               title="导出数据时应用的温度偏移量。例如：实际温度20℃，显示21℃，输入-1修正">
+                        <small>仅用于导出数据修正</small>
+                    </div>
+                    <div class="input-group">
+                        <label>判定阈值（℃）</label>
+                        <input type="number" id="tempRiseThreshold" step="0.1" placeholder="未配置">
+                        <small>为空时显示未判定</small>
+                    </div>
+                    <div class="input-group advanced-setting">
+                        <label>
+                            <input type="checkbox" id="measurementMode">
+                            计量模式
+                        </label>
+                    </div>
+                </details>
             </aside>
 
             <main class="main-view-panel">
@@ -203,8 +194,8 @@
                     </div>
                     <div class="visual-stage">
                         <div id="heatmap" class="heatmap-canvas">
-                            <div id="heatmap2d" style="display: none;"></div>
-                            <div id="heatmap3d"></div>
+                            <div id="heatmap2d" class="view-panel"></div>
+                            <div id="heatmap3d" class="view-panel active"></div>
                             <div id="heatmapEmptyState" class="heatmap-empty-state">
                                 <strong>等待温度数据 / 请开始测试</strong>
                                 <span>24 x 32 点位布局，色标：温升（℃）</span>
@@ -223,41 +214,30 @@
             </main>
 
             <aside class="result-panel">
-                <div class="panel-title">结果区</div>
-                <div class="result-row">
-                    <span>测试状态</span>
-                    <strong id="resultTestStatus">待开始</strong>
+                <div class="panel-title">测试结果</div>
+                <span id="resultTestStatus" hidden>待开始</span>
+
+                <div class="result-card primary">
+                    <div class="card-label">当前最高温升</div>
+                    <div class="card-value" id="currentMaxRiseValue">-- ℃</div>
+                    <div class="card-sub" id="currentMaxRisePoint">暂无温度数据</div>
                 </div>
-                <div class="result-row">
-                    <span>当前最高温升</span>
-                    <strong id="currentMaxRiseValue">--</strong>
+
+                <div class="result-card">
+                    <div class="card-label">全程最高温升</div>
+                    <div class="card-value" id="sessionMaxRiseValue">-- ℃</div>
+                    <div class="card-sub" id="sessionMaxRisePoint">暂无温度数据</div>
+                    <div class="card-sub" id="sessionMaxRiseTime">出现时间 --</div>
                 </div>
-                <div class="result-row stacked">
-                    <span>当前最高温升点</span>
-                    <strong id="currentMaxRisePoint">--</strong>
+
+                <div class="result-card">
+                    <div class="card-label">判定结果</div>
+                    <div class="card-value status-pending" id="passFailStatus">未判定</div>
+                    <div class="card-sub" id="thresholdDisplay">阈值：未配置</div>
                 </div>
-                <div class="result-row">
-                    <span>全程最高温升</span>
-                    <strong id="sessionMaxRiseValue">--</strong>
-                </div>
-                <div class="result-row stacked">
-                    <span>全程最高温升点</span>
-                    <strong id="sessionMaxRisePoint">--</strong>
-                </div>
-                <div class="result-row stacked">
-                    <span>全程最高温升出现时间</span>
-                    <strong id="sessionMaxRiseTime">--</strong>
-                </div>
-                <div class="result-row">
-                    <span>判定结果</span>
-                    <strong id="passFailStatus" class="status-pending">未判定</strong>
-                </div>
-                <div class="result-row">
-                    <span>判定阈值</span>
-                    <strong id="thresholdDisplay">未配置</strong>
-                </div>
-                <div class="top-rise-block">
-                    <div class="sub-title">Top 5 温升点</div>
+
+                <div class="result-card">
+                    <div class="card-label">Top 5 温升点</div>
                     <ol id="topRisePointsList" class="top-rise-list">
                         <li class="empty-list-item">暂无温度数据</li>
                     </ol>

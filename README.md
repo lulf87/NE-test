@@ -10,6 +10,7 @@
 - 本地服务：需要通过 HTTP 服务打开，不能直接双击 `index.html`
 - 公网部署：如不是 `localhost`，Web Serial API 通常要求 HTTPS
 - 外部资源：页面通过 CDN 加载 `jsPDF` 和 `Three.js`，离线环境需要先改成本地资源
+- PDF 中文字体：报告导出使用本地字体 `assets/fonts/NotoSansSC-Regular.ttf`
 
 ## 快速启动
 
@@ -59,10 +60,10 @@ ls /dev/tty.usbserial*
 1. 点击 `连接`。
 2. 在浏览器弹窗中选择测试仪串口设备。
 3. 填写测试人员和报告编号。
-4. 设置厚度、电流、时间、电流偏移量和温度偏移量。
+4. 设置厚度、电流和测试时间；电流偏移量、温度偏移量、判定阈值和计量模式在高级设置中配置。
 5. 点击 `开始测试`。
 6. 测试结束后等待系统完成 6 秒持续温度读取。
-7. 查看最大温差和热力图。
+7. 查看当前最高温升、全程最高温升和温升热力图。
 8. 点击 `报告导出` 生成 PDF，或点击 `数据导出` 生成 CSV。
 
 ## 测试流程
@@ -75,8 +76,8 @@ ls /dev/tty.usbserial*
 4. 发送放电开始命令。
 5. 测试过程中显示实时电流和进度。
 6. 设备结束输出后，系统在 6 秒内每 100 ms 读取一次温度。
-7. 对每个测温点保留 6 秒内出现过的最大温升。
-8. 使用最大温升矩阵更新热力图并生成报告。
+7. 对每个测温点保留 6 秒内出现过的最高温升。
+8. 使用温升矩阵更新热力图并生成报告。
 
 ## 功能说明
 
@@ -87,6 +88,7 @@ ls /dev/tty.usbserial*
 - 电流校准：支持电流偏移量，实际发送电流等于设置电流加偏移量
 - 数据导出：支持 PDF 报告和 CSV 温度数据
 - 报警处理：支持过流、欠流、负载异常、电源输出异常、温度过高等提示
+- 结果判定：阈值未配置时显示“未判定 / 未配置”，不会默认判定合格或不合格
 
 ## 目录结构
 
@@ -104,10 +106,15 @@ web-standalone/
 │   ├── protocol.js             # 协议组帧和解析
 │   ├── heatmap.js              # 2D 热力图
 │   ├── heatmap3d.js            # 3D 热力图
+│   ├── pdfFont.js              # jsPDF 中文字体注册
+│   ├── heatmapReportRenderer.js # 离屏 2D 温升图渲染
 │   ├── report.js               # PDF 和 CSV 导出
 │   └── utils.js                # CRC、时间、提示框等工具函数
 ├── assets/
-│   └── icon.png                # 页面图标
+│   ├── icon.png                # 页面图标
+│   └── fonts/
+│       ├── NotoSansSC-Regular.ttf # PDF 中文字体
+│       └── OFL.txt             # 字体许可证
 └── *.md / *.txt                # 使用、调试和功能说明文档
 ```
 
@@ -171,6 +178,7 @@ temperature = int16(High << 8 | Low) / 256.0 + 25.0
 - 浏览器是否允许下载文件
 - 测试是否已经完成
 - `jsPDF` 是否从 CDN 加载成功
+- `assets/fonts/NotoSansSC-Regular.ttf` 是否存在
 - 当前是否处于离线环境
 
 ### 3D 热力图不显示
@@ -197,4 +205,5 @@ temperature = int16(High << 8 | Low) / 256.0 + 25.0
 - Web Serial API 不支持 Firefox 和 Safari。
 - 非 `localhost` 部署时通常需要 HTTPS。
 - 当前 PDF 和 3D 库来自 CDN，完全离线部署需要本地化依赖。
+- PDF 中文字体已本地化；如替换字体，请保留 `assets/fonts/NotoSansSC-Regular.ttf` 路径或同步修改 `js/pdfFont.js`。
 - 硬件通信效果需要连接真实设备验证。

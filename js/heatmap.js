@@ -67,13 +67,23 @@ class HeatmapViewer {
     /**
      * 处理窗口大小变化
      */
-    handleResize() {
+    handleResize(allowRetry = true) {
         const rect = this.container.getBoundingClientRect();
         const width = Math.floor(rect.width);
         const height = Math.floor(rect.height);
         
         if (width <= 0 || height <= 0) {
             this.pendingResize = true;
+            const isActivePanel = this.container.classList.contains('active');
+            if (isActivePanel) {
+                console.warn('[2D] resize skipped: panel size is 0', rect);
+            }
+            if (allowRetry && isActivePanel) {
+                requestAnimationFrame(() => {
+                    this.handleResize(false);
+                    this.draw();
+                });
+            }
             return false;
         }
         
@@ -205,7 +215,7 @@ class HeatmapViewer {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.font = '600 18px "Microsoft YaHei", Arial, sans-serif';
-        ctx.fillText('等待温度数据 / 请开始测试', width / 2, height / 2 - 12);
+        ctx.fillText('等待温度数据 / 请开始测试或读取温度', width / 2, height / 2 - 12);
         ctx.font = '13px "Microsoft YaHei", Arial, sans-serif';
         ctx.fillStyle = 'rgba(204, 204, 204, 0.88)';
         ctx.fillText('24 x 32 点位布局，色标：温升（℃）', width / 2, height / 2 + 18);
