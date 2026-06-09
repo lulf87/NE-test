@@ -74,6 +74,52 @@ function computeTemperatureRiseResults(matrix, baselineInfo, options = {}) {
     };
 }
 
+function computeTemperatureRiseMatrixResults(temperatureRiseMatrix, options = {}) {
+    validateMatrix(temperatureRiseMatrix, 'temperatureRiseMatrix');
+
+    const resolvedOptions = { ...DEFAULT_OPTIONS, ...options };
+    const currentTopRisePoints = collectRisePoints(temperatureRiseMatrix)
+        .sort((a, b) => b.temperatureRise - a.temperatureRise || a.pointIndex - b.pointIndex)
+        .slice(0, 5);
+    const currentMaxRisePoint = currentTopRisePoints[0] || null;
+    const currentMaxRise = currentMaxRisePoint ? currentMaxRisePoint.temperatureRise : null;
+
+    const previous = resolvedOptions.previousSessionResult || null;
+    const hasPreviousSessionMax = Number.isFinite(previous?.sessionMaxRise);
+    const usePreviousSessionMax = hasPreviousSessionMax && previous.sessionMaxRise > currentMaxRise;
+    const sessionMaxRisePoint = usePreviousSessionMax ? previous.sessionMaxRisePoint : currentMaxRisePoint;
+    const sessionMaxRise = usePreviousSessionMax ? previous.sessionMaxRise : currentMaxRise;
+    const sessionMaxRiseTime = usePreviousSessionMax
+        ? previous.sessionMaxRiseTime
+        : (resolvedOptions.sampleTime ?? null);
+
+    const thresholdConfigured = Number.isFinite(resolvedOptions.threshold);
+    const threshold = thresholdConfigured ? resolvedOptions.threshold : null;
+    const passFailStatus = thresholdConfigured
+        ? (sessionMaxRise <= threshold ? '合格' : '不合格')
+        : '未判定';
+
+    return {
+        currentMaxRise,
+        currentMaxRisePoint,
+        currentMaxRisePointId: currentMaxRisePoint?.pointId ?? null,
+        currentMaxRisePosition: currentMaxRisePoint?.position ?? null,
+        currentTopRisePoints,
+
+        sessionMaxRise,
+        sessionMaxRisePoint,
+        sessionMaxRisePointId: sessionMaxRisePoint?.pointId ?? null,
+        sessionMaxRisePosition: sessionMaxRisePoint?.position ?? null,
+        sessionMaxRiseTime,
+
+        passFailStatus,
+        threshold,
+        thresholdConfigured,
+        temperatureRiseMatrix: cloneMatrix(temperatureRiseMatrix),
+        algorithmVerified: false
+    };
+}
+
 function computeTemperatureRiseMatrix(matrix, baselineInfo, options = {}) {
     const resolvedOptions = { ...DEFAULT_OPTIONS, ...options };
     const resultOffset = resolvedOptions.applyTemperatureOffsetToResult
@@ -161,6 +207,7 @@ export {
     POINT_COUNT,
     createBaselineInfo,
     computeTemperatureRiseResults,
+    computeTemperatureRiseMatrixResults,
     computeTemperatureRiseMatrix,
     collectRisePoints,
     getPointIndex,

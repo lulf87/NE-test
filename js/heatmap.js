@@ -24,6 +24,7 @@ class HeatmapViewer {
         this.offset = null;
         this.firstAverage = null;
         this.baselineInfo = null;
+        this.directTemperatureRiseMatrix = null;
         this.resizeObserver = null;
         this.pendingResize = false;
         
@@ -101,12 +102,22 @@ class HeatmapViewer {
      * 设置温度数据
      */
     setTemperatureData(temperatureMatrix, firstRead = false) {
+        this.directTemperatureRiseMatrix = null;
         this.data = temperatureMatrix;
-        
+
         if (firstRead) {
             this.setBaselineInfo(createBaselineInfo(temperatureMatrix));
         }
-        
+
+        this.draw();
+    }
+
+    setTemperatureRiseData(temperatureRiseMatrix) {
+        this.directTemperatureRiseMatrix = temperatureRiseMatrix;
+        this.data = null;
+        this.offset = null;
+        this.firstAverage = null;
+        this.baselineInfo = null;
         this.draw();
     }
     
@@ -133,7 +144,7 @@ class HeatmapViewer {
         const ctx = this.ctx;
         ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
         
-        if (!this.data) {
+        if (!this.data && !this.directTemperatureRiseMatrix) {
             this.drawPlaceholder();
             return;
         }
@@ -276,6 +287,10 @@ class HeatmapViewer {
      * 计算温升数据
      */
     calculateTemperatureRise() {
+        if (this.directTemperatureRiseMatrix) {
+            return this.directTemperatureRiseMatrix.map((line) => line.map((value) => Math.max(0, value)));
+        }
+
         if (!this.data || !this.baselineInfo) {
             return this.createEmptyMatrix();
         }
@@ -398,6 +413,7 @@ class HeatmapViewer {
         this.offset = null;
         this.firstAverage = null;
         this.baselineInfo = null;
+        this.directTemperatureRiseMatrix = null;
         
         if (this.ctx && this.canvas.width > 0 && this.canvas.height > 0) {
             this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
@@ -425,10 +441,11 @@ class HeatmapViewer {
      * 检查是否已初始化
      */
     isInitialized() {
-        if (!this.data) return false;
+        const matrix = this.directTemperatureRiseMatrix || this.data;
+        if (!matrix) return false;
         for (let i = 0; i < this.gridHeight; i++) {
             for (let j = 0; j < this.gridWidth; j++) {
-                if (this.data[i][j] !== 0.0) {
+                if (matrix[i][j] !== 0.0) {
                     return true;
                 }
             }

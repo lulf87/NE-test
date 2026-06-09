@@ -42,6 +42,12 @@ python3 -m http.server 8000
 http://localhost:8000
 ```
 
+调试/数据回放模式可访问：
+
+```text
+http://localhost:8000/?debug=1
+```
+
 ## 首次使用准备
 
 1. 使用 Chrome 或 Edge 打开页面。
@@ -66,6 +72,34 @@ ls /dev/tty.usbserial*
 7. 查看当前最高温升、全程最高温升和温升热力图。
 8. 点击 `报告导出` 生成 PDF，或点击 `数据导出` 生成 CSV。
 
+## 调试模式 / 数据回放
+
+调试模式用于在不连接真实设备时验证 2D 温升图、3D 温升图、结果面板、PDF 报告和 CSV 导出。
+
+入口：
+
+- URL 参数：`http://localhost:8000/?debug=1`
+- 高级设置中的 `调试模式` 开关
+
+调试模式不会调用 `requestPort()`，不会向串口发送命令。真实串口连接、断开、开始测试流程仍保留，关闭调试模式后按原流程使用。
+
+支持 JSON 数据格式：
+
+- `temperatureSequence`：`baselineTemperature` + `frames[].temperature`
+- `baselineAndCurrent`：`baselineTemperature` + `currentTemperature`
+- `temperatureRiseMatrix`：直接导入温升矩阵。该路径不伪造绝对温度，界面和报告会提示“直接温升矩阵调试数据，未验证温升算法”。
+
+调试面板内置示例：
+
+- 中心热点
+- 边缘热点
+- 双热点
+- 整体轻微升温
+- 单点异常高温升
+- 无明显温升
+
+导入数据会校验 24 x 32 矩阵尺寸和所有点是否为有限数字。绝对温度超出 0℃ - 100℃、温升超出 -10℃ - 30℃ 时会给出警告；校验失败时不会更新当前图像和结果。
+
 ## 测试流程
 
 系统的测试流程如下：
@@ -87,6 +121,7 @@ ls /dev/tty.usbserial*
 - 测试控制：支持连接、断开、开始测试、停止测试、手动读取温度
 - 电流校准：支持电流偏移量，实际发送电流等于设置电流加偏移量
 - 数据导出：支持 PDF 报告和 CSV 温度数据
+- 调试回放：支持 JSON 导入、内置示例、播放/暂停/上一帧/下一帧/速度控制
 - 报警处理：支持过流、欠流、负载异常、电源输出异常、温度过高等提示
 - 结果判定：阈值未配置时显示“未判定 / 未配置”，不会默认判定合格或不合格
 
@@ -106,6 +141,10 @@ web-standalone/
 │   ├── protocol.js             # 协议组帧和解析
 │   ├── heatmap.js              # 2D 热力图
 │   ├── heatmap3d.js            # 3D 热力图
+│   ├── debugMode.js            # 调试模式 UI 和导入回放接入
+│   ├── debugDataParser.js      # 调试 JSON 解析和校验
+│   ├── debugDataGenerator.js   # 内置示例数据生成
+│   ├── debugPlayback.js        # 调试回放控制
 │   ├── pdfFont.js              # jsPDF 中文字体注册
 │   ├── heatmapReportRenderer.js # 离屏 2D 温升图渲染
 │   ├── report.js               # PDF 和 CSV 导出

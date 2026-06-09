@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
     createBaselineInfo,
     computeTemperatureRiseResults,
+    computeTemperatureRiseMatrixResults,
     formatPointId,
     getPointPosition
 } from '../js/temperatureRise.js';
@@ -92,4 +93,48 @@ test('配置阈值后按全程最高温升得到合格或不合格', () => {
     });
     assert.equal(failing.sessionMaxRise, 4);
     assert.equal(failing.passFailStatus, '不合格');
+});
+
+test('直接温升矩阵调试路径按温升矩阵计算结果', () => {
+    const riseMatrix = makeMatrix(0);
+    riseMatrix[0][0] = 2;
+    riseMatrix[23][31] = 8;
+    riseMatrix[10][10] = 5;
+
+    const result = computeTemperatureRiseMatrixResults(riseMatrix, {
+        sampleTime: '2026-06-09 10:00:00',
+        threshold: 9
+    });
+
+    assert.equal(result.currentMaxRise, 8);
+    assert.equal(result.currentMaxRisePointId, 'P768');
+    assert.deepEqual(result.currentMaxRisePosition, { row: 24, col: 32 });
+    assert.equal(result.sessionMaxRise, 8);
+    assert.equal(result.passFailStatus, '合格');
+    assert.equal(result.algorithmVerified, false);
+    assert.deepEqual(
+        result.currentTopRisePoints.slice(0, 3).map((point) => point.pointId),
+        ['P768', 'P331', 'P001']
+    );
+});
+
+test('直接温升矩阵调试路径保留历史全程最高温升', () => {
+    const first = makeMatrix(0);
+    first[3][3] = 6;
+    const previous = computeTemperatureRiseMatrixResults(first, {
+        sampleTime: '2026-06-09 10:00:00'
+    });
+
+    const next = makeMatrix(0);
+    next[5][5] = 4;
+    const result = computeTemperatureRiseMatrixResults(next, {
+        previousSessionResult: previous,
+        sampleTime: '2026-06-09 10:00:01'
+    });
+
+    assert.equal(result.currentMaxRise, 4);
+    assert.equal(result.currentMaxRisePointId, 'P166');
+    assert.equal(result.sessionMaxRise, 6);
+    assert.equal(result.sessionMaxRisePointId, 'P100');
+    assert.equal(result.sessionMaxRiseTime, '2026-06-09 10:00:00');
 });

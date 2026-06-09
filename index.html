@@ -36,6 +36,10 @@
                     <strong id="statusDevice" class="led-label">离线</strong>
                 </div>
                 <div class="status-chip">
+                    <span>模式</span>
+                    <strong id="statusMode">设备</strong>
+                </div>
+                <div class="status-chip">
                     <span>测试</span>
                     <strong id="statusTest">待开始</strong>
                 </div>
@@ -81,14 +85,14 @@
                 <span>停止测试</span>
             </button>
 
-            <button class="toolbar-btn" id="exportReportBtn" disabled>
+            <button class="toolbar-btn" id="exportReportBtn" data-testid="export-report" disabled>
                 <svg class="icon" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M19 12v7H5v-7H3v7c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-7h-2zm-6 .67l2.59-2.58L17 11.5l-5 5-5-5 1.41-1.41L11 12.67V3h2z"/>
                 </svg>
                 <span>报告导出</span>
             </button>
 
-            <button class="toolbar-btn" id="exportDataBtn" disabled>
+            <button class="toolbar-btn" id="exportDataBtn" data-testid="export-data" disabled>
                 <svg class="icon" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/>
                 </svg>
@@ -169,6 +173,12 @@
                             计量模式
                         </label>
                     </div>
+                    <div class="input-group advanced-setting">
+                        <label>
+                            <input type="checkbox" id="debugModeToggle" data-testid="debug-mode-toggle">
+                            调试模式
+                        </label>
+                    </div>
                 </details>
             </aside>
 
@@ -176,26 +186,26 @@
                 <div class="heatmap-container">
                     <div class="main-view-header">
                         <div class="view-controls">
-                            <button class="view-btn" id="view2DBtn">
+                            <button class="view-btn" id="view2DBtn" data-testid="tab-2d">
                                 <span class="icon">2D</span>
                                 <span>2D视图</span>
                             </button>
-                            <button class="view-btn active" id="view3DBtn">
+                            <button class="view-btn active" id="view3DBtn" data-testid="tab-3d">
                                 <span class="icon">3D</span>
                                 <span>3D视图</span>
                             </button>
                         </div>
                         <div class="view-toolbar">
-                            <button class="tool-btn" id="zoomInBtn" title="放大">＋</button>
-                            <button class="tool-btn" id="zoomOutBtn" title="缩小">−</button>
-                            <button class="tool-btn text-tool" id="fitViewBtn" title="适应窗口">Fit</button>
-                            <button class="tool-btn text-tool" id="resetViewBtn" title="恢复初始视角">Reset</button>
+                            <button class="tool-btn" id="zoomInBtn" data-testid="view-zoom-in" title="放大">＋</button>
+                            <button class="tool-btn" id="zoomOutBtn" data-testid="view-zoom-out" title="缩小">−</button>
+                            <button class="tool-btn text-tool" id="fitViewBtn" data-testid="view-fit" title="适应窗口">Fit</button>
+                            <button class="tool-btn text-tool" id="resetViewBtn" data-testid="view-reset" title="恢复初始视角">Reset</button>
                         </div>
                     </div>
                     <div class="visual-stage">
                         <div id="heatmap" class="heatmap-canvas">
-                            <div id="heatmap2d" class="view-panel"></div>
-                            <div id="heatmap3d" class="view-panel active"></div>
+                            <div id="heatmap2d" class="view-panel" data-testid="heatmap-2d-panel"></div>
+                            <div id="heatmap3d" class="view-panel active" data-testid="heatmap-3d-panel"></div>
                             <div id="heatmapEmptyState" class="heatmap-empty-state">
                                 <strong>等待温度数据 / 请开始测试</strong>
                                 <span>24 x 32 点位布局，色标：温升（℃）</span>
@@ -219,31 +229,74 @@
 
                 <div class="result-card primary">
                     <div class="card-label">当前最高温升</div>
-                    <div class="card-value" id="currentMaxRiseValue">-- ℃</div>
+                    <div class="card-value" id="currentMaxRiseValue" data-testid="result-current-max-rise">-- ℃</div>
                     <div class="card-sub" id="currentMaxRisePoint">暂无温度数据</div>
                 </div>
 
                 <div class="result-card">
                     <div class="card-label">全程最高温升</div>
-                    <div class="card-value" id="sessionMaxRiseValue">-- ℃</div>
+                    <div class="card-value" id="sessionMaxRiseValue" data-testid="result-session-max-rise">-- ℃</div>
                     <div class="card-sub" id="sessionMaxRisePoint">暂无温度数据</div>
                     <div class="card-sub" id="sessionMaxRiseTime">出现时间 --</div>
                 </div>
 
                 <div class="result-card">
                     <div class="card-label">判定结果</div>
-                    <div class="card-value status-pending" id="passFailStatus">未判定</div>
-                    <div class="card-sub" id="thresholdDisplay">阈值：未配置</div>
+                    <div class="card-value status-pending" id="passFailStatus" data-testid="result-pass-fail-status">未判定</div>
+                    <div class="card-sub" id="thresholdDisplay" data-testid="result-threshold">阈值：未配置</div>
                 </div>
 
                 <div class="result-card">
                     <div class="card-label">Top 5 温升点</div>
-                    <ol id="topRisePointsList" class="top-rise-list">
+                    <ol id="topRisePointsList" class="top-rise-list" data-testid="result-top-rise-list">
                         <li class="empty-list-item">暂无温度数据</li>
                     </ol>
                 </div>
             </aside>
         </div>
+
+        <section class="debug-panel" id="debugPanel" data-testid="debug-panel" hidden>
+            <div class="debug-panel-header">
+                <div>
+                    <div class="panel-title">调试数据回放</div>
+                    <div class="debug-status-line" id="debugValidationStatus">未加载调试数据</div>
+                </div>
+                <input type="file" id="debugFileInput" data-testid="debug-import-input" accept="application/json,.json" hidden>
+                <button class="toolbar-btn compact" id="debugImportBtn">导入调试数据</button>
+            </div>
+            <div class="debug-actions">
+                <button class="toolbar-btn compact debug-sample-btn" data-sample="centerHotspot" data-testid="debug-load-center-hotspot">加载示例：中心热点</button>
+                <button class="toolbar-btn compact debug-sample-btn" data-sample="edgeHotspot">加载示例：边缘热点</button>
+                <button class="toolbar-btn compact debug-sample-btn" data-sample="dualHotspot">加载示例：双热点</button>
+                <button class="toolbar-btn compact debug-sample-btn" data-sample="uniformRise">整体轻微升温</button>
+                <button class="toolbar-btn compact debug-sample-btn" data-sample="abnormalPoint">单点异常</button>
+                <button class="toolbar-btn compact debug-sample-btn" data-sample="noRise">无明显温升</button>
+            </div>
+            <div class="debug-playback-bar">
+                <button class="tool-btn text-tool" id="debugPrevBtn" data-testid="debug-prev-frame">上一帧</button>
+                <button class="tool-btn text-tool" id="debugPlayBtn" data-testid="debug-play">播放</button>
+                <button class="tool-btn text-tool" id="debugPauseBtn" data-testid="debug-pause">暂停</button>
+                <button class="tool-btn text-tool" id="debugNextBtn" data-testid="debug-next-frame">下一帧</button>
+                <button class="tool-btn text-tool" id="debugResetBtn">重置</button>
+                <label class="debug-speed-select">
+                    播放速度
+                    <select id="debugSpeedSelect">
+                        <option value="0.5">0.5x</option>
+                        <option value="1" selected>1x</option>
+                        <option value="2">2x</option>
+                        <option value="5">5x</option>
+                    </select>
+                </label>
+            </div>
+            <div class="debug-info-grid">
+                <div><span>数据类型</span><strong id="debugDataType">--</strong></div>
+                <div><span>帧数</span><strong id="debugFrameCount">--</strong></div>
+                <div><span>当前帧</span><strong id="debugCurrentFrame">--</strong></div>
+                <div><span>当前时间</span><strong id="debugCurrentTime">--</strong></div>
+                <div><span>数据来源</span><strong id="debugDataSource">--</strong></div>
+                <div><span>校验结果</span><strong id="debugValidationSummary">--</strong></div>
+            </div>
+        </section>
 
         <div class="bottom-data-panel">
             <div class="progress-container" id="progressContainer" style="display: none;">
@@ -304,8 +357,8 @@
             <section class="data-card export-card">
                 <div class="data-card-header">报告导出 / 数据导出</div>
                 <div class="export-actions">
-                    <button class="toolbar-btn compact" id="bottomExportReportBtn">报告导出</button>
-                    <button class="toolbar-btn compact" id="bottomExportDataBtn">数据导出</button>
+                    <button class="toolbar-btn compact" id="bottomExportReportBtn" disabled>报告导出</button>
+                    <button class="toolbar-btn compact" id="bottomExportDataBtn" disabled>数据导出</button>
                 </div>
             </section>
         </div>

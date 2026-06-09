@@ -7,9 +7,11 @@
     "dev": "python3 -m http.server 8000",
     "serve": "python3 -m http.server 8000",
     "start": "python3 -m http.server 8000",
-    "test": "node --test"
+    "test": "node --test tests/*.test.mjs",
+    "test:e2e": "playwright test tests/e2e/debug-mode.spec.mjs --project=chromium --reporter=list"
   },
   "devDependencies": {
+    "@playwright/test": "^1.60.0",
     "http-server": "^14.1.1"
   },
   "keywords": [

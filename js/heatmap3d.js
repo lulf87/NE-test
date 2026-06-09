@@ -31,6 +31,7 @@ class Heatmap3D {
         this.offset = null;
         this.firstAverage = null;
         this.baselineInfo = null;
+        this.directTemperatureRiseMatrix = null;
         this.isRotating = false;
         this.isPanning = false;
         this.lastMouseX = 0;
@@ -297,6 +298,7 @@ class Heatmap3D {
     setTemperatureData(temperatureMatrix, firstRead = false) {
         if (!temperatureMatrix) return;
 
+        this.directTemperatureRiseMatrix = null;
         this.data = temperatureMatrix;
 
         if (firstRead) {
@@ -308,6 +310,18 @@ class Heatmap3D {
         // 计算温升并更新3D网格
         const temperatureRiseMatrix = this.calculateTemperatureRise();
         this.update3DMesh(temperatureRiseMatrix);
+    }
+
+    setTemperatureRiseData(temperatureRiseMatrix) {
+        if (!temperatureRiseMatrix) return;
+
+        this.directTemperatureRiseMatrix = temperatureRiseMatrix;
+        this.data = null;
+        this.offset = null;
+        this.firstAverage = null;
+        this.baselineInfo = null;
+        const displayMatrix = this.calculateTemperatureRise();
+        this.update3DMesh(displayMatrix);
     }
 
     setBaselineInfo(baselineInfo) {
@@ -324,6 +338,10 @@ class Heatmap3D {
      * 计算温升数据
      */
     calculateTemperatureRise() {
+        if (this.directTemperatureRiseMatrix) {
+            return this.directTemperatureRiseMatrix.map((line) => line.map((value) => Math.max(0, value)));
+        }
+
         if (!this.data || !this.baselineInfo) {
             return this.createEmptyMatrix();
         }
@@ -634,6 +652,9 @@ class Heatmap3D {
      * 获取温升矩阵
      */
     getTemperatureRiseMatrix() {
+        if (this.directTemperatureRiseMatrix) {
+            return this.deepClone(this.directTemperatureRiseMatrix);
+        }
         return this.calculateTemperatureRise();
     }
 
@@ -787,8 +808,9 @@ class Heatmap3D {
     fitView(options = {}) {
         const { saveAsInitial = false } = options;
         const box = new THREE.Box3();
-        if (this.mesh) {
-            box.setFromObject(this.mesh);
+        if (this.mesh?.geometry) {
+            this.mesh.geometry.computeBoundingBox();
+            box.copy(this.mesh.geometry.boundingBox).applyMatrix4(this.mesh.matrixWorld);
         } else {
             box.set(new THREE.Vector3(-16, -12, 0), new THREE.Vector3(16, 12, 8));
         }
@@ -802,7 +824,7 @@ class Heatmap3D {
         const fov = this.camera.fov * Math.PI / 180;
         const fitDistance = maxSize / (2 * Math.tan(fov / 2));
         this.target.copy(center);
-        this.radius = Math.max(this.minDistance, Math.min(this.maxDistance, fitDistance * 1.35));
+        this.radius = Math.max(this.minDistance, Math.min(this.maxDistance, fitDistance * 1.15));
         this.needsUpdate = true;
         this.updateCamera();
 

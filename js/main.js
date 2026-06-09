@@ -5,9 +5,11 @@ import { buildTemperatureRequest, buildParameterFrame, buildDischargeControlFram
 import { showMessage, formatTimestamp, formatFilenameTimestamp, deepClone } from './utils.js';
 import HeatmapViewer from './heatmap.js';
 import Heatmap3D from './heatmap3d.js';
-import { generatePDFReport, exportToCSV } from './report.js';
+import { generatePDFReport, exportToCSV, exportTemperatureRiseToCSV } from './report.js';
+import { initDebugMode } from './debugMode.js';
 import {
     computeTemperatureRiseResults,
+    computeTemperatureRiseMatrixResults,
     computeTemperatureRiseMatrix
 } from './temperatureRise.js';
 
@@ -29,6 +31,24 @@ let latestTemperatureRiseResults = null;
 let sessionTemperatureRiseResults = null;
 let testStartTime = null;
 let elapsedTimer = null;
+let debugController = null;
+let isDebugMode = false;
+let debugStatusText = '';
+let debugSourceLabel = '';
+let debugDataType = '';
+let debugAlgorithmNote = '';
+let directTemperatureRiseDebug = false;
+const isDebugQueryMode = new URLSearchParams(window.location.search).get('debug') === '1';
+const debugConsoleState = {
+    errors: [],
+    warnings: [],
+    pageErrors: []
+};
+let debugConsoleHooked = false;
+
+if (isDebugQueryMode) {
+    ensureConsoleDiagnostics();
+}
 
 // 初始化
 document.addEventListener('DOMContentLoaded', () => {
@@ -110,9 +130,17 @@ function bindEventListeners() {
     // 绑定视图工具栏
     bindViewTools();
 
+    // 绑定调试模式
+    bindDebugMode();
+
     // 阈值为空时默认不判定；输入后重新计算显示状态
     document.getElementById('tempRiseThreshold')?.addEventListener('input', () => {
-        if (heatmap3D?.data && baselineInfo) {
+        if (directTemperatureRiseDebug && heatmap3D?.getTemperatureRiseMatrix()) {
+            applyTemperatureRiseMatrixForDebug(heatmap3D.getTemperatureRiseMatrix(), {
+                sampleTime: latestTemperatureRiseResults?.sessionMaxRiseTime || formatTimestamp(),
+                updateSession: true
+            });
+        } else if (heatmap3D?.data && baselineInfo) {
             updateTemperatureRiseResults(heatmap3D.data, { sampleTime: formatTimestamp() });
         } else {
             updateResultPanel();
@@ -122,6 +150,20 @@ function bindEventListeners() {
     updateResultPanel();
     updateStatusBar();
     updateHeatmapEmptyState();
+}
+
+function bindDebugMode() {
+    debugController = initDebugMode({
+        isInitialDebug: isDebugQueryMode,
+        applyTemperatureSample,
+        applyTemperatureRiseMatrixForDebug,
+        resetDebugSession,
+        applyDebugMeta,
+        onDebugModeChange: setDebugMode,
+        onDebugStatusChange: setDebugStatus,
+        showMessage
+    });
+    updateDebugDiagnosticsExposure();
 }
 
 /**
@@ -314,13 +356,13 @@ async function handleDisconnect() {
 
     const led = document.getElementById('ledIndicator');
     if (led) {
-        led.classList.remove('connected');
+        led.classList.toggle('connected', isDebugMode);
     }
 
     // 更新状态标签
     const ledLabel = document.querySelector('.led-label');
     if (ledLabel) {
-        ledLabel.textContent = '离线';
+        ledLabel.textContent = isDebugMode ? '模拟在线' : '离线';
     }
 
     document.getElementById('connectBtn').disabled = false;
@@ -330,6 +372,8 @@ async function handleDisconnect() {
     document.getElementById('readTempBtn').disabled = true;
     document.getElementById('exportReportBtn').disabled = true;
     document.getElementById('exportDataBtn').disabled = true;
+    document.getElementById('bottomExportReportBtn').disabled = true;
+    document.getElementById('bottomExportDataBtn').disabled = true;
     lockTestParameters(false);
     stopElapsedTimer();
     testStartTime = null;
@@ -530,23 +574,142 @@ function getTemperatureOffsetForExport() {
     return Number(input?.value) || 0;
 }
 
-function updateTemperatureRiseResults(temperatureMatrix, { sampleTime = formatTimestamp() } = {}) {
+function applyTemperatureSample(temperatureMatrix, options = {}) {
+    const {
+        isBaseline = false,
+        sampleTime = formatTimestamp(),
+        updateSession = true
+    } = options;
+
+    if (!temperatureMatrix || !heatmap3D) {
+        updateResultPanel();
+        return null;
+    }
+
+    directTemperatureRiseDebug = false;
+
+    if (isBaseline || !baselineInfo) {
+        heatmap3D.setTemperatureData(temperatureMatrix, true);
+        baselineInfo = heatmap3D.getBaselineInfo();
+        if (heatmapViewer) {
+            heatmapViewer.setBaselineInfo(baselineInfo);
+            heatmapViewer.setTemperatureData(temperatureMatrix, false);
+        }
+        updateHeatmapEmptyState();
+        if (isBaseline && !updateSession) {
+            enableDataActions();
+            return null;
+        }
+    }
+
+    heatmap3D.setBaselineInfo(baselineInfo);
+    heatmap3D.setTemperatureData(temperatureMatrix, false);
+    sync2DHeatmap(temperatureMatrix);
+    const result = updateTemperatureRiseResults(temperatureMatrix, {
+        sampleTime,
+        updateSession
+    });
+    enableDataActions();
+    updateStatusBar();
+    return result;
+}
+
+function applyTemperatureRiseMatrixForDebug(temperatureRiseMatrix, options = {}) {
+    const {
+        sampleTime = formatTimestamp(),
+        updateSession = true
+    } = options;
+
+    if (!temperatureRiseMatrix || !heatmap3D) {
+        updateResultPanel();
+        return null;
+    }
+
+    directTemperatureRiseDebug = true;
+    baselineInfo = null;
+    heatmap3D.setTemperatureRiseData(temperatureRiseMatrix);
+    heatmapViewer?.setTemperatureRiseData(temperatureRiseMatrix);
+
+    latestTemperatureRiseResults = computeTemperatureRiseMatrixResults(temperatureRiseMatrix, {
+        previousSessionResult: updateSession ? sessionTemperatureRiseResults : null,
+        sampleTime,
+        threshold: getConfiguredThreshold(),
+        temperatureOffset: getTemperatureOffsetForExport(),
+        applyTemperatureOffsetToResult: false
+    });
+    if (updateSession) {
+        sessionTemperatureRiseResults = latestTemperatureRiseResults;
+    }
+
+    updateResultPanel();
+    enableDataActions();
+    updateHeatmapEmptyState();
+    updateStatusBar();
+    return latestTemperatureRiseResults;
+}
+
+function updateTemperatureRiseResults(temperatureMatrix, {
+    sampleTime = formatTimestamp(),
+    updateSession = true
+} = {}) {
     if (!temperatureMatrix || !baselineInfo) {
         updateResultPanel();
         return null;
     }
 
     latestTemperatureRiseResults = computeTemperatureRiseResults(temperatureMatrix, baselineInfo, {
-        previousSessionResult: sessionTemperatureRiseResults,
+        previousSessionResult: updateSession ? sessionTemperatureRiseResults : null,
         sampleTime,
         threshold: getConfiguredThreshold(),
         temperatureOffset: getTemperatureOffsetForExport(),
         applyTemperatureOffsetToResult: false
     });
-    sessionTemperatureRiseResults = latestTemperatureRiseResults;
+    if (updateSession) {
+        sessionTemperatureRiseResults = latestTemperatureRiseResults;
+    }
 
     updateResultPanel();
     return latestTemperatureRiseResults;
+}
+
+function enableDataActions() {
+    document.getElementById('exportReportBtn').disabled = false;
+    document.getElementById('exportDataBtn').disabled = false;
+    document.getElementById('bottomExportReportBtn').disabled = false;
+    document.getElementById('bottomExportDataBtn').disabled = false;
+}
+
+function resetDebugSession() {
+    baselineInfo = null;
+    latestTemperatureRiseResults = null;
+    sessionTemperatureRiseResults = null;
+    sessionMaxRiseData = null;
+    directTemperatureRiseDebug = false;
+    heatmapViewer?.reset();
+    updateResultPanel();
+    updateHeatmapEmptyState();
+}
+
+function applyDebugMeta(meta = {}, { sourceLabel = '调试模式', dataType = '', algorithmNote = '' } = {}) {
+    debugSourceLabel = sourceLabel;
+    debugDataType = dataType;
+    debugAlgorithmNote = algorithmNote;
+    currentDate = meta.date || formatTimestamp();
+
+    currentTestParams = {
+        peopleTest: meta.peopleTest || '调试人员',
+        reportCode: meta.reportCode || 'DEBUG',
+        thickness: parseThickness(meta.thickness),
+        electric: meta.electric || '',
+        times: meta.times || ''
+    };
+
+    setInputValue('peopleTest', currentTestParams.peopleTest);
+    setInputValue('reportCode', currentTestParams.reportCode);
+    setInputValue('electric', currentTestParams.electric);
+    setInputValue('times', currentTestParams.times);
+    setInputValue('thickness', String(currentTestParams.thickness));
+    setInputValue('tempRiseThreshold', Number.isFinite(meta.threshold) ? String(meta.threshold) : '');
 }
 
 function updateResultPanel() {
@@ -597,6 +760,7 @@ function updateResultPanel() {
 }
 
 function getCurrentTestStatusText() {
+    if (isDebugMode) return debugStatusText || (latestTemperatureRiseResults ? '调试完成' : '调试待加载');
     if (!labelError) return '异常';
     if (tempReadingTimer || isStartElec) return '测试中';
     if (latestTemperatureRiseResults) return '已完成';
@@ -604,7 +768,8 @@ function getCurrentTestStatusText() {
 }
 
 function updateStatusBar({ dataStatus, alarmStatus } = {}) {
-    setText('statusDevice', isSerialConnected() ? '在线' : '离线');
+    setText('statusMode', isDebugMode ? '调试' : '设备');
+    setText('statusDevice', isDebugMode ? '模拟在线' : (isSerialConnected() ? '在线' : '离线'));
     setText('statusTest', getCurrentTestStatusText());
     setText('statusCurrent', document.getElementById('detailRealtimeValue')?.textContent || '--');
     setText('statusElapsed', formatElapsedTime());
@@ -644,7 +809,8 @@ function lockTestParameters(locked) {
         'currentOffset',
         'tempOffset',
         'tempRiseThreshold',
-        'measurementMode'
+        'measurementMode',
+        'debugModeToggle'
     ].forEach((id) => {
         const element = document.getElementById(id);
         if (element) element.disabled = locked;
@@ -663,6 +829,174 @@ function formatRisePoint(point, fallback = '--') {
 function setText(id, text) {
     const element = document.getElementById(id);
     if (element) element.textContent = text;
+}
+
+function setInputValue(id, value) {
+    const element = document.getElementById(id);
+    if (element) element.value = value;
+}
+
+function parseThickness(thickness) {
+    const value = parseInt(String(thickness || '5').replace(/[^\d]/g, ''), 10);
+    return [5, 10, 15, 20].includes(value) ? value : 5;
+}
+
+function setDebugMode(enabled) {
+    isDebugMode = Boolean(enabled);
+    if (isDebugMode) {
+        ensureConsoleDiagnostics();
+    }
+    document.body.classList.toggle('debug-mode', isDebugMode);
+    const led = document.getElementById('ledIndicator');
+    if (led) {
+        led.classList.toggle('connected', isDebugMode || isSerialConnected());
+    }
+    if (!isDebugMode) {
+        debugStatusText = '';
+    }
+    updateStatusBar();
+    updateDebugDiagnosticsExposure();
+}
+
+function setDebugStatus(statusText) {
+    debugStatusText = statusText;
+    updateStatusBar();
+}
+
+function ensureConsoleDiagnostics() {
+    if (debugConsoleHooked) return;
+    debugConsoleHooked = true;
+
+    const originalError = console.error.bind(console);
+    const originalWarn = console.warn.bind(console);
+
+    console.error = (...args) => {
+        debugConsoleState.errors.push(args.map(formatConsoleArgument).join(' '));
+        originalError(...args);
+    };
+
+    console.warn = (...args) => {
+        debugConsoleState.warnings.push(args.map(formatConsoleArgument).join(' '));
+        originalWarn(...args);
+    };
+
+    window.addEventListener('error', (event) => {
+        debugConsoleState.pageErrors.push(event.message || 'window error');
+    });
+    window.addEventListener('unhandledrejection', (event) => {
+        debugConsoleState.pageErrors.push(formatConsoleArgument(event.reason || 'unhandled rejection'));
+    });
+}
+
+function updateDebugDiagnosticsExposure() {
+    if (isDebugQueryMode || isDebugMode) {
+        window.__NE_DEBUG__ = {
+            getMode: () => ({
+                enabled: isDebugMode,
+                queryDebug: isDebugQueryMode,
+                modeText: isDebugMode ? '调试' : '设备',
+                dataType: debugDataType,
+                sourceLabel: debugSourceLabel
+            }),
+            get2DState,
+            get3DState,
+            getResultState,
+            getConsoleState: () => ({
+                errors: [...debugConsoleState.errors],
+                warnings: [...debugConsoleState.warnings],
+                pageErrors: [...debugConsoleState.pageErrors],
+                errorCount: debugConsoleState.errors.length,
+                warningCount: debugConsoleState.warnings.length,
+                pageErrorCount: debugConsoleState.pageErrors.length
+            })
+        };
+        return;
+    }
+
+    if (window.__NE_DEBUG__) {
+        delete window.__NE_DEBUG__;
+    }
+}
+
+function get2DState() {
+    const panel = document.getElementById('heatmap2d');
+    const canvas = panel?.querySelector('canvas');
+    const rect = panel?.getBoundingClientRect();
+    const style = panel ? window.getComputedStyle(panel) : null;
+
+    return {
+        panelWidth: Math.round(rect?.width || 0),
+        panelHeight: Math.round(rect?.height || 0),
+        canvasWidth: canvas?.width || 0,
+        canvasHeight: canvas?.height || 0,
+        hasData: Boolean(heatmapViewer?.isInitialized?.()),
+        active: currentView === '2d' && Boolean(panel?.classList.contains('active')),
+        visible: Boolean(rect && rect.width > 0 && rect.height > 0 && style?.display !== 'none' && style?.visibility !== 'hidden')
+    };
+}
+
+function get3DState() {
+    const panel = document.getElementById('heatmap3d');
+    const canvas = heatmap3D?.renderer?.domElement || panel?.querySelector('canvas');
+    const rect = panel?.getBoundingClientRect();
+    const style = panel ? window.getComputedStyle(panel) : null;
+
+    return {
+        panelWidth: Math.round(rect?.width || 0),
+        panelHeight: Math.round(rect?.height || 0),
+        canvasWidth: canvas?.width || 0,
+        canvasHeight: canvas?.height || 0,
+        active: currentView === '3d' && Boolean(panel?.classList.contains('active')),
+        visible: Boolean(rect && rect.width > 0 && rect.height > 0 && style?.display !== 'none' && style?.visibility !== 'hidden'),
+        radius: roundDiagnosticNumber(heatmap3D?.radius),
+        rotationX: roundDiagnosticNumber(heatmap3D?.rotationX),
+        rotationY: roundDiagnosticNumber(heatmap3D?.rotationY),
+        target: heatmap3D?.target ? {
+            x: roundDiagnosticNumber(heatmap3D.target.x),
+            y: roundDiagnosticNumber(heatmap3D.target.y),
+            z: roundDiagnosticNumber(heatmap3D.target.z)
+        } : null,
+        hasAutoFitted: Boolean(heatmap3D?.hasAutoFitted),
+        hasMesh: Boolean(heatmap3D?.mesh),
+        hasData: Boolean(heatmap3D?.mesh || heatmap3D?.data || heatmap3D?.directTemperatureRiseMatrix)
+    };
+}
+
+function getResultState() {
+    const result = latestTemperatureRiseResults;
+    return {
+        currentMaxRise: toDiagnosticNumber(result?.currentMaxRise),
+        currentMaxRisePointId: result?.currentMaxRisePointId || null,
+        sessionMaxRise: toDiagnosticNumber(result?.sessionMaxRise),
+        sessionMaxRisePointId: result?.sessionMaxRisePointId || null,
+        sessionMaxRiseTime: result?.sessionMaxRiseTime || null,
+        topRisePointsCount: result?.currentTopRisePoints?.length || 0,
+        passFailStatus: result?.passFailStatus || '未判定',
+        threshold: toDiagnosticNumber(result?.threshold),
+        thresholdConfigured: Boolean(result?.thresholdConfigured)
+    };
+}
+
+function toDiagnosticNumber(value) {
+    return Number.isFinite(value) ? Number(value.toFixed(3)) : null;
+}
+
+function roundDiagnosticNumber(value) {
+    return Number.isFinite(value) ? Number(value.toFixed(3)) : null;
+}
+
+function formatConsoleArgument(value) {
+    if (value instanceof Error) {
+        return value.stack || value.message;
+    }
+    if (typeof value === 'string') {
+        return value;
+    }
+    try {
+        return JSON.stringify(value);
+    } catch (error) {
+        return String(value);
+    }
 }
 
 function sync2DHeatmap(temperatureMatrix) {
@@ -891,7 +1225,7 @@ function finishTest() {
     updateStatusBar({ dataStatus: '测试完成', alarmStatus: '正常' });
 
     // 启用数据导出按钮
-    document.getElementById('exportDataBtn').disabled = false;
+    enableDataActions();
 
     // 自动保存报告
     if (oneSaveFileFlag) {
@@ -945,6 +1279,7 @@ function handleDischargeControl(success) {
         console.log('放电成功');
         document.getElementById('stopTestBtn').disabled = false;
         document.getElementById('exportReportBtn').disabled = true;
+        document.getElementById('bottomExportReportBtn').disabled = true;
         updateStatusBar({ dataStatus: '放电中', alarmStatus: '正常' });
     } else {
         console.log('放电失败');
@@ -974,15 +1309,14 @@ async function handleTemperatureData(temperatureMatrix) {
     // 检查是否是"开始测试"流程中的首次读取（通过isStartElec标志判断）
     if (firstReadTemp && isStartElec) {
         // 这是"开始测试"流程中的首次读取，设置初始温度并开始放电
-        heatmap3D.setTemperatureData(temperatureMatrix, true);
-        baselineInfo = heatmap3D.getBaselineInfo();
-        sync2DHeatmap(temperatureMatrix);
-        updateTemperatureRiseResults(temperatureMatrix, { sampleTime: formatTimestamp() });
+        applyTemperatureSample(temperatureMatrix, {
+            source: 'serial',
+            isBaseline: true,
+            sampleTime: formatTimestamp(),
+            updateSession: true
+        });
         updateStatusBar({ dataStatus: '基准已建立', alarmStatus: '正常' });
         firstReadTemp = false;
-
-        // 启用数据导出按钮（首次数据也可以导出）
-        document.getElementById('exportDataBtn').disabled = false;
 
         // 发送放电命令
         const frame = buildDischargeControlFrame(true);
@@ -994,12 +1328,12 @@ async function handleTemperatureData(temperatureMatrix) {
         }
     } else if (!isStartElec) {
         // 这是独立的"读取温度"操作，不开始测试
-        heatmap3D.setTemperatureData(temperatureMatrix, false);
-        sync2DHeatmap(temperatureMatrix);
-        updateTemperatureRiseResults(temperatureMatrix, { sampleTime: formatTimestamp() });
+        applyTemperatureSample(temperatureMatrix, {
+            source: 'serial',
+            sampleTime: formatTimestamp(),
+            updateSession: true
+        });
 
-        // 启用数据导出按钮
-        document.getElementById('exportDataBtn').disabled = false;
         updateStatusBar({ dataStatus: '读取完成', alarmStatus: '正常' });
 
         console.log('读取温度完成（独立操作，不开始测试）');
@@ -1010,9 +1344,11 @@ async function handleTemperatureData(temperatureMatrix) {
             updateSessionMaxRiseData(temperatureMatrix);
         } else {
             // 正常的后续读取（非测试流程）
-            heatmap3D.setTemperatureData(temperatureMatrix, false);
-            sync2DHeatmap(temperatureMatrix);
-            updateTemperatureRiseResults(temperatureMatrix, { sampleTime: formatTimestamp() });
+            applyTemperatureSample(temperatureMatrix, {
+                source: 'serial',
+                sampleTime: formatTimestamp(),
+                updateSession: true
+            });
             updateStatusBar({ dataStatus: '温度已更新', alarmStatus: '正常' });
         }
     }
@@ -1024,9 +1360,11 @@ async function handleTemperatureData(temperatureMatrix) {
 function updateSessionMaxRiseData(temperatureMatrix) {
     if (!baselineInfo) return;
 
-    heatmap3D.setTemperatureData(temperatureMatrix, false);
-    sync2DHeatmap(temperatureMatrix);
-    updateTemperatureRiseResults(temperatureMatrix, { sampleTime: formatTimestamp() });
+    applyTemperatureSample(temperatureMatrix, {
+        source: 'serial',
+        sampleTime: formatTimestamp(),
+        updateSession: true
+    });
     updateStatusBar({ dataStatus: '持续采集温度', alarmStatus: '正常' });
 
     const currentRise = computeTemperatureRiseMatrix(temperatureMatrix, baselineInfo);
@@ -1075,6 +1413,8 @@ async function handleExportReport(isAutoSave = false) {
         tempRiseMatrix: heatmap3D.getTemperatureRiseMatrix(),
         result: resultForReport,
         temperatureRiseResults: resultForReport,
+        debugSource: isDebugMode ? debugSourceLabel : '',
+        algorithmNote: directTemperatureRiseDebug ? debugAlgorithmNote : '',
         isAutoSave: isAutoSave
     };
 
@@ -1093,9 +1433,7 @@ async function handleExportReport(isAutoSave = false) {
             showMessage('保存成功', '测试报告已导出', 'success');
         }
 
-        // 启用报告导出按钮
-        document.getElementById('exportReportBtn').disabled = false;
-        document.getElementById('exportDataBtn').disabled = false;
+        enableDataActions();
     } catch (error) {
         console.error('导出报告失败:', error);
         showMessage('错误', '导出报告失败');
@@ -1106,8 +1444,33 @@ async function handleExportReport(isAutoSave = false) {
  * 处理导出数据
  */
 function handleExportData() {
+    if (isDebugMode) {
+        const tempRiseMatrix = heatmap3D.getTemperatureRiseMatrix();
+        if (!tempRiseMatrix) {
+            showMessage('错误', '没有可导出的温升数据');
+            return;
+        }
+        exportTemperatureRiseToCSV(tempRiseMatrix);
+        return;
+    }
+
+    if (directTemperatureRiseDebug) {
+        const tempRiseMatrix = heatmap3D.getTemperatureRiseMatrix();
+        if (!tempRiseMatrix) {
+            showMessage('错误', '没有可导出的温升数据');
+            return;
+        }
+        exportTemperatureRiseToCSV(tempRiseMatrix);
+        return;
+    }
+
     const tempMatrix = heatmap3D.getRawTemperatureMatrix();
     if (!tempMatrix) {
+        const tempRiseMatrix = heatmap3D.getTemperatureRiseMatrix();
+        if (tempRiseMatrix) {
+            exportTemperatureRiseToCSV(tempRiseMatrix);
+            return;
+        }
         showMessage('错误', '没有可导出的数据');
         return;
     }

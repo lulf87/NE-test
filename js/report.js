@@ -25,6 +25,8 @@ async function generatePDFReport(params) {
         maxRiseInfo,
         tempRiseMatrix,
         result,
+        debugSource,
+        algorithmNote,
         isAutoSave = false
     } = params;
 
@@ -64,7 +66,7 @@ async function generatePDFReport(params) {
 
     // 基本信息
     drawSectionTitle(doc, margin, 28, '基本信息');
-    drawKeyValueGrid(doc, [
+    const basicInfoEntries = [
         ['报告编号', text(reportCode)],
         ['测试人员', text(peopleTest)],
         ['测试日期', text(currentDate)],
@@ -72,7 +74,14 @@ async function generatePDFReport(params) {
         ['测试电流', text(electric)],
         ['组织厚度', text(thickness)],
         ['测试时长', text(times)]
-    ], margin, 34, contentWidth, 25);
+    ];
+    if (debugSource) {
+        basicInfoEntries.push(['数据来源', text(debugSource)]);
+    }
+    if (algorithmNote || reportResult?.algorithmVerified === false) {
+        basicInfoEntries.push(['算法说明', text(algorithmNote || '直接温升矩阵调试数据，未验证温升算法')]);
+    }
+    drawKeyValueGrid(doc, basicInfoEntries, margin, 34, contentWidth, 29);
 
     // 结果摘要
     drawSectionTitle(doc, margin, 68, '结果摘要');
@@ -370,9 +379,55 @@ function exportToCSV(tempMatrix, filename) {
     showMessage('保存成功', successMessage);
 }
 
+function exportTemperatureRiseToCSV(tempRiseMatrix, filename) {
+    if (!tempRiseMatrix) {
+        showMessage('错误', '没有可导出的温升数据');
+        return;
+    }
+
+    let csv = '温升数据（℃）\n';
+    csv += ['行/列', ...Array.from({ length: 32 }, (_, col) => col + 1)].join(',') + '\n';
+
+    for (let row = 0; row < 24; row++) {
+        const rowData = [row + 1];
+        for (let col = 0; col < 32; col++) {
+            const value = Number(tempRiseMatrix[row][col]);
+            rowData.push(Number.isFinite(value) ? value.toFixed(2) : '');
+        }
+        csv += rowData.join(',') + '\n';
+    }
+
+    csv += '\n温升明细\n';
+    csv += 'pointId,row,col,temperatureRise\n';
+    for (let row = 0; row < 24; row++) {
+        for (let col = 0; col < 32; col++) {
+            const value = Number(tempRiseMatrix[row][col]);
+            const pointIndex = row * 32 + col + 1;
+            const pointId = `P${String(pointIndex).padStart(3, '0')}`;
+            csv += [
+                pointId,
+                row + 1,
+                col + 1,
+                Number.isFinite(value) ? value.toFixed(2) : ''
+            ].join(',') + '\n';
+        }
+    }
+
+    const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename || `temperature_rise_data_${formatFilenameTimestamp()}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+
+    showMessage('保存成功', '温升数据已导出');
+}
+
 export {
     generatePDFReport,
     exportToCSV,
+    exportTemperatureRiseToCSV,
     calculateTemperatureAverage,
     applyMeasurementMode
 };
