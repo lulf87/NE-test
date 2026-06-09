@@ -1,0 +1,23 @@
+{
+  "name": "hot-images-web",
+  "version": "2.0.0",
+  "description": "中性电极温升测试仪 - 网页版",
+  "type": "module",
+  "scripts": {
+    "dev": "python3 -m http.server 8000",
+    "serve": "python3 -m http.server 8000",
+    "start": "python3 -m http.server 8000"
+  },
+  "devDependencies": {
+    "http-server": "^14.1.1"
+  },
+  "keywords": [
+    "temperature",
+    "testing",
+    "heatmap",
+    "serial-port"
+  ],
+  "author": "",
+  "license": "MIT"
+}
+

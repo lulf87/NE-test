@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>中性电极温升测试仪 - 网页版</title>
+    <link rel="stylesheet" href="styles/main.css">
+    <link rel="icon" type="image/png" href="assets/icon.png">
+    <!-- jsPDF库 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <!-- Three.js库 - 用于3D热力图 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+    <!-- 自定义窗口标题栏 -->
+    <header class="window-header" id="windowHeader">
+        <div class="header-left">
+            <img src="assets/icon.png" alt="Logo" class="header-icon">
+            <span class="header-title">中性电极质量检测系统</span>
+        </div>
+        <div class="header-controls">
+            <button class="control-btn" id="minimizeBtn" title="最小化">−</button>
+            <button class="control-btn maximize-btn" id="maximizeBtn" title="最大化/还原">□</button>
+            <button class="control-btn close-btn" id="closeBtn" title="关闭">×</button>
+        </div>
+    </header>
+
+    <!-- 主应用容器 -->
+    <div class="main-container">
+        <!-- 工具栏 -->
+        <div class="toolbar">
+            <!-- 连接状态指示灯 -->
+            <div class="connection-indicator">
+                <div class="led" id="ledIndicator"></div>
+                <span class="led-label">离线</span>
+            </div>
+
+            <button class="toolbar-btn" id="connectBtn">
+                <svg class="icon" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M9 3v18h2v-4h2V7h-2V3H9zm8 0v18h2V3h-2z"/>
+                </svg>
+                <span>连接</span>
+            </button>
+            
+            <button class="toolbar-btn" id="disconnectBtn" disabled>
+                <svg class="icon" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M9 21h6V3H9v18zm2-16h2v16h-2V5zM3 3h2v18H3V3zm16 0h2v18h-2V3z"/>
+                </svg>
+                <span>断开</span>
+            </button>
+
+            <button class="toolbar-btn" id="startTestBtn" disabled>
+                <svg class="icon" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M8 5v14l11-7z"/>
+                </svg>
+                <span>开始测试</span>
+            </button>
+
+            <button class="toolbar-btn" id="stopTestBtn" disabled>
+                <svg class="icon" viewBox="0 0 24 24" fill="currentColor">
+                    <rect x="6" y="6" width="12" height="12"/>
+                </svg>
+                <span>停止测试</span>
+            </button>
+
+            <button class="toolbar-btn" id="exportReportBtn" disabled>
+                <svg class="icon" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M19 12v7H5v-7H3v7c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-7h-2zm-6 .67l2.59-2.58L17 11.5l-5 5-5-5 1.41-1.41L11 12.67V3h2z"/>
+                </svg>
+                <span>报告导出</span>
+            </button>
+
+            <button class="toolbar-btn" id="exportDataBtn" disabled>
+                <svg class="icon" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/>
+                </svg>
+                <span>数据导出</span>
+            </button>
+
+            <button class="toolbar-btn" id="readTempBtn" disabled>
+                <svg class="icon" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M15.5 9c0 .83-.67 1.5-1.5 1.5s-1.5-.67-1.5-1.5S13.17 7.5 14 7.5s1.5.67 1.5 1.5zm-4 3c1.93 1.93 3.88 2.5 5.25 2.5l-.5-.5c-1.55 0-2.5-.5-3.5-1.5L15 12c-1.5 1.5-2.5 2-4.5 2H10V11h1.5c1.63 0 2.5-.88 2.5-2.5C14 7.38 13.12 6 11.5 6H10V4h1.5c1.93 0 4 .62 5.5 2.5C18.38 8 18.5 9 18.5 10.5c0 1.62-.12 2.5-1 3.5-.88 1-2 1.5-3.5 1.5l-.5-.5c1.37 0 3.32-.57 5.25-2.5l.5.5c-1.93 1.93-3.88 2.5-5.25 2.5z"/>
+                </svg>
+                <span>读取温度</span>
+            </button>
+        </div>
+
+        <!-- 控制面板 -->
+        <div class="control-panel">
+            <!-- 测试人员 -->
+            <div class="input-group">
+                <label>测试人员</label>
+                <input type="text" id="peopleTest" placeholder="请输入测试人员姓名">
+            </div>
+
+            <!-- 报告编号 -->
+            <div class="input-group">
+                <label>报告编号</label>
+                <input type="text" id="reportCode" placeholder="请输入报告编号" value="QW">
+            </div>
+
+            <!-- 厚度设置 -->
+            <div class="input-group">
+                <label>厚度</label>
+                <select id="thickness">
+                    <option value="5">5mm</option>
+                    <option value="10">10mm</option>
+                    <option value="15">15mm</option>
+                    <option value="20">20mm</option>
+                </select>
+            </div>
+
+            <!-- 电流设置 -->
+            <div class="input-group">
+                <label>电流</label>
+                <input type="text" id="electric" list="currentList" placeholder="输入电流值">
+                <datalist id="currentList">
+                    <option value="350mA">
+                    <option value="500mA">
+                    <option value="700mA">
+                </datalist>
+            </div>
+
+            <!-- 电流偏移量 -->
+            <div class="input-group">
+                <label>电流偏移量 (mA)</label>
+                <input type="number" id="currentOffset" step="1" value="0" 
+                       placeholder="如：70" 
+                       title="设置电流时应用的偏移量。例如：设置1500mA，实测1430mA，输入70后实际会发送1570mA">
+                <small style="color: #999; font-size: 11px;">用于修正设备输出的电流值</small>
+            </div>
+
+            <!-- 时间设置 -->
+            <div class="input-group">
+                <label>时间</label>
+                <input type="text" id="times" list="timeList" placeholder="输入时间" value="60s">
+                <datalist id="timeList">
+                    <option value="60s">
+                    <option value="120s">
+                    <option value="180s">
+                </datalist>
+            </div>
+
+            <!-- 温度偏移量 -->
+            <div class="input-group">
+                <label>温度偏移量 (°C)</label>
+                <input type="number" id="tempOffset" step="0.1" value="0" 
+                       placeholder="如：-1.0" 
+                       title="导出数据时应用的温度偏移量。例如：实际温度20°C，显示21°C，输入-1修正">
+                <small style="color: #999; font-size: 11px;">用于修正导出数据的温度值</small>
+            </div>
+
+            <!-- 最大温差显示 -->
+            <div class="info-display">
+                <label>最大温差：</label>
+                <span id="maxTempDisplay">--</span>
+            </div>
+
+            <!-- 计量功能 -->
+            <div class="input-group">
+                <label style="display: flex; align-items: center; cursor: pointer;">
+                    <input type="checkbox" id="measurementMode" style="margin-right: 8px;">
+                    启用计量模式
+                </label>
+            </div>
+        </div>
+
+        <!-- 实际电流详细信息（可折叠） -->
+        <div class="current-detail-container">
+            <div class="collapse-header" id="currentDetailHeader">
+                <span class="collapse-icon" id="currentDetailIcon">▶</span>
+                <span class="collapse-title">实际电流详情</span>
+            </div>
+            <div class="collapse-content" id="currentDetailContent" style="display: none;">
+                <div class="current-detail-info">
+                    <div class="detail-item">
+                        <label>设置的电流值：</label>
+                        <span id="detailSetCurrent">--</span>
+                    </div>
+                    <div class="detail-item">
+                        <label>电流偏移量：</label>
+                        <span id="detailCurrentOffset">--</span>
+                    </div>
+                    <div class="detail-item highlight">
+                        <label>实际发送电流：</label>
+                        <span id="detailActualCurrent">--</span>
+                    </div>
+                    <div class="detail-item">
+                        <label>计算最大电流：</label>
+                        <span id="detailMaxCurrent">--</span>
+                    </div>
+                    <div class="detail-item" id="detailRealtimeCurrent" style="display: none;">
+                        <label>实时测量电流：</label>
+                        <span id="detailRealtimeValue">--</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 进度条 -->
+        <div class="progress-container" id="progressContainer" style="display: none;">
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <div class="progress-text" id="progressText">0%</div>
+        </div>
+
+        <!-- 热力图区域 -->
+        <div class="heatmap-container">
+            <!-- 视图切换按钮 -->
+            <div class="view-controls">
+                <button class="view-btn" id="view2DBtn">
+                    <span class="icon">2D</span>
+                    <span>2D视图</span>
+                </button>
+                <button class="view-btn active" id="view3DBtn">
+                    <span class="icon">3D</span>
+                    <span>3D视图</span>
+                </button>
+            </div>
+            <div id="heatmap" class="heatmap-canvas">
+                <!-- 2D视图 -->
+                <div id="heatmap2d" style="display: none;"></div>
+                <!-- 3D视图（默认显示） -->
+                <div id="heatmap3d"></div>
+            </div>
+            <div class="color-scale">
+                <div class="color-scale-label">温差 (°C)</div>
+                <div class="color-scale-bar" id="colorScale"></div>
+                <div class="color-scale-values">
+                    <span>0</span>
+                    <span>6</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 脚本 -->
+    <script type="module" src="js/main.js"></script>
+</body>
+</html>
+
