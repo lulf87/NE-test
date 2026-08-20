@@ -24,7 +24,7 @@ import {
     isActiveImpedanceState
 } from './stateMachine.js';
 
-const SOFTWARE_VERSION = '2.1.0';
+const SOFTWARE_VERSION = '2.1.1';
 const MAX_VISIBLE_MEASUREMENTS = 250;
 const SIMULATION_DEFAULT_GAIN = 2048;
 const STATE_LABELS = Object.freeze({
