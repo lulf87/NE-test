@@ -739,8 +739,8 @@ class ImpedanceApp {
     }
 
     renderMetrics(measurement, validMessage = '同频点 · 已稳定 · 数据有效') {
-        this.element('impedanceMetricFrequency').textContent = formatFrequency(measurement.actualFrequencyHz);
-        this.element('impedanceMetricConfigured').textContent = `设定频率 ${formatFrequency(measurement.configuredFrequencyHz)}`;
+        this.element('impedanceMetricFrequency').textContent = formatMetricFrequency(measurement.actualFrequencyHz);
+        this.element('impedanceMetricConfigured').textContent = `设定频率 ${formatMetricFrequency(measurement.configuredFrequencyHz)}`;
         this.element('impedanceMetricVoltage').textContent = formatNumber(measurement.voltageVrms, 4, ' V');
         this.element('impedanceMetricCurrent').textContent = formatNumber(measurement.currentMa, 3, ' mA');
         this.element('impedanceMetricValue').textContent = formatNumber(measurement.impedanceOhm, 3, ' Ω');
@@ -1020,6 +1020,11 @@ function formatNumber(value, digits, suffix) {
 
 function formatMHz(frequencyHz) {
     return Number.isFinite(frequencyHz) ? (frequencyHz / 1_000_000).toFixed(3) : '--';
+}
+
+function formatMetricFrequency(frequencyHz) {
+    const value = formatMHz(frequencyHz);
+    return value === '--' ? value : `${value} MHz`;
 }
 
 function formatClock(value) {
