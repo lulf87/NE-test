@@ -27,7 +27,7 @@
         "js/impedance/chart.js"
       ],
       "fingerprints": {
-        ".superdesign/design-system.md": "2f3b6fc6ec5bad95b7d67b7ccbe328a215ad84d700cbf12ab0b99de152ab3726",
+        ".superdesign/design-system.md": "eec978c6ec5fa961dc140998c0d556a2723011d201647910a80b5f374e68525a",
         "index.html": "ced13b29bd51382b5c3ec15e5d2f6413990f66914ff430bd68f4224b6d88a874",
         "styles/main.css": "6077d0c0b691752eb72a7f2301dd1cbefda16edae245a98a1332a902af5d9ab0",
         "styles/platform.css": "bec57002db22eb1ff49f0bf15be6962e3a333b683a1e09b4b5d79ada8f5d2e4d",
@@ -38,11 +38,11 @@
       "drafts": {
         "4c7906d5-ca64-4cbd-8bf3-4c9203459ff5": {
           "title": "M1 Core Impedance Workspace Refinement",
-          "visualDirection": "与热效应项目一致的暗色工业仪器风格；模拟扫频运行态，安全优先；桌面设置区完整可见",
-          "currentVersion": 8
+          "visualDirection": "与热效应项目一致的暗色工业仪器风格；曲线优先宽度；自动扫频六列测试列表；桌面设置区完整可见",
+          "currentVersion": 9
         }
       },
-      "updatedAt": "2026-08-20T06:37:51Z"
+      "updatedAt": "2026-08-20T07:12:26Z"
     }
   }
 }
