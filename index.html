@@ -3,8 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>中性电极温升测试仪 - 网页版</title>
+    <title>中性电极质量检测系统</title>
     <link rel="stylesheet" href="styles/main.css">
+    <link rel="stylesheet" href="styles/platform.css">
     <link rel="icon" type="image/png" href="assets/icon.png">
     <!-- jsPDF库 -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -12,11 +13,57 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body>
+    <section class="mode-selection" id="modeSelection" data-testid="mode-selection" aria-labelledby="modeSelectionTitle">
+        <div class="mode-selection-shell">
+            <div class="mode-brand">
+                <img src="assets/icon.png" alt="" class="mode-brand-icon">
+                <div>
+                    <span class="mode-eyebrow">NEUTRAL ELECTRODE · TEST PLATFORM</span>
+                    <h1 id="modeSelectionTitle">中性电极质量检测系统</h1>
+                    <p>请选择本次检测任务。进入后，当前模式会持续显示在工作区顶部。</p>
+                </div>
+            </div>
+
+            <div class="mode-card-grid">
+                <button class="mode-card" type="button" data-platform-mode="thermal" data-testid="select-thermal-mode">
+                    <span class="mode-card-index">01</span>
+                    <span class="mode-card-icon" aria-hidden="true">△T</span>
+                    <span class="mode-card-copy">
+                        <strong>中性电极热效应测试</strong>
+                        <span>温度采集、2D/3D 温升图、结果判定与报告导出</span>
+                    </span>
+                    <span class="mode-card-action">进入热效应工作区 →</span>
+                </button>
+
+                <button class="mode-card" type="button" data-platform-mode="impedance" data-testid="select-impedance-mode">
+                    <span class="mode-card-index">02</span>
+                    <span class="mode-card-icon" aria-hidden="true">Z</span>
+                    <span class="mode-card-copy">
+                        <strong>中性电极阻抗测试</strong>
+                        <span>单点实时、自动扫频、Urms / Irms / Z 与逐点导出</span>
+                    </span>
+                    <span class="mode-card-action">进入阻抗工作区 →</span>
+                </button>
+            </div>
+
+            <div class="mode-selection-footer">
+                <span><i class="mode-status-dot"></i>本地仪器平台</span>
+                <span>Chrome / Edge · Web Serial · 115200-8-N-1</span>
+                <span>运行中禁止切换测试模式</span>
+            </div>
+        </div>
+    </section>
+
+    <div class="platform-workspace thermal-workspace" id="thermalWorkspace" data-platform-workspace="thermal">
     <!-- 自定义窗口标题栏 -->
     <header class="window-header" id="windowHeader">
         <div class="header-left">
             <img src="assets/icon.png" alt="Logo" class="header-icon">
             <span class="header-title">中性电极质量检测系统</span>
+            <span class="platform-mode-badge">热效应测试</span>
+            <button class="toolbar-btn compact platform-return-btn" id="thermalReturnModeBtn" type="button">
+                返回模式选择
+            </button>
         </div>
         <div class="header-controls">
             <button class="control-btn" id="minimizeBtn" title="最小化">−</button>
@@ -375,8 +422,227 @@
             </section>
         </div>
     </div>
+    </div>
+
+    <section class="platform-workspace impedance-workspace" id="impedanceWorkspace" data-platform-workspace="impedance" hidden>
+        <header class="window-header impedance-window-header">
+            <div class="header-left">
+                <img src="assets/icon.png" alt="Logo" class="header-icon">
+                <span class="header-title">中性电极质量检测系统</span>
+                <span class="platform-mode-badge">阻抗测试</span>
+                <span class="simulation-badge" id="impedanceHeaderSimulationBadge" hidden>模拟联调</span>
+            </div>
+            <button class="toolbar-btn compact platform-return-btn" id="impedanceReturnModeBtn" type="button">
+                返回模式选择
+            </button>
+        </header>
+
+        <div class="impedance-shell">
+            <div class="impedance-toolbar">
+                <div class="impedance-toolbar-title">
+                    <span>IMPEDANCE WORKSPACE</span>
+                    <strong>单点实时 / 自动扫频</strong>
+                </div>
+                <div class="command-actions impedance-command-actions">
+                    <div class="command-group">
+                        <button class="toolbar-btn" id="impedanceConnectBtn" type="button" data-testid="impedance-connect">
+                            <span class="button-symbol">↗</span><span>连接</span>
+                        </button>
+                        <button class="toolbar-btn" id="impedanceDisconnectBtn" type="button" disabled>
+                            <span class="button-symbol">↙</span><span>断开</span>
+                        </button>
+                    </div>
+                    <div class="command-group primary-group">
+                        <button class="toolbar-btn primary-action" id="impedanceStartBtn" type="button" data-testid="impedance-start" disabled>
+                            <span class="button-symbol">▶</span><span>开始测试</span>
+                        </button>
+                        <button class="toolbar-btn danger-action" id="impedanceStopBtn" type="button" data-testid="impedance-stop" disabled>
+                            <span class="button-symbol">■</span><span>停止测试</span>
+                        </button>
+                    </div>
+                    <div class="command-group">
+                        <button class="toolbar-btn" id="impedanceExportBtn" type="button" data-testid="impedance-export" disabled>
+                            <span class="button-symbol">⇩</span><span>导出 CSV</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="impedance-status-strip" aria-label="阻抗测试状态">
+                <div class="status-chip status-chip-led">
+                    <i class="led" id="impedanceConnectionLed"></i>
+                    <span>设备</span><strong id="impedanceConnectionStatus">离线</strong>
+                </div>
+                <div class="status-chip"><span>测试方式</span><strong id="impedanceMethodStatus">自动扫频</strong></div>
+                <div class="status-chip"><span>状态</span><strong id="impedanceStateStatus">未连接</strong></div>
+                <div class="status-chip"><span>进度</span><strong id="impedanceProgressStatus">0 / 0</strong></div>
+                <div class="status-chip alarm-chip"><span>提示</span><strong id="impedanceAlarmStatus">正常</strong></div>
+            </div>
+
+            <div class="impedance-notice simulation-notice" id="impedanceSimulationBanner" data-testid="impedance-simulation-banner" hidden>
+                <strong>模拟联调模式</strong>
+                当前数值由确定性模拟设备生成，仅用于验证界面、状态机和导出；不是硬件测量或验收结果。
+            </div>
+            <div class="impedance-notice protocol-notice" id="impedanceProtocolNotice" data-testid="impedance-protocol-notice">
+                <strong>真实阻抗协议尚未配置</strong>
+                缺少正式命令码、字段缩放、应答关联和安全停止确认；本页面不会发送任何阻抗输出帧。开发联调可使用
+                <code>?mode=impedance&amp;impedanceDebug=1</code>。
+            </div>
+
+            <main class="impedance-layout">
+                <aside class="impedance-control-panel" aria-label="阻抗测试设置">
+                    <div class="panel-title">测试设置</div>
+                    <div class="input-group">
+                        <label for="impedanceOperator">测试人员</label>
+                        <input id="impedanceOperator" type="text" placeholder="请输入测试人员姓名" autocomplete="off">
+                    </div>
+                    <div class="input-group">
+                        <label for="impedanceReportCode">报告编号</label>
+                        <input id="impedanceReportCode" type="text" placeholder="请输入报告编号" autocomplete="off">
+                    </div>
+
+                    <div class="impedance-control-section">
+                        <div class="section-kicker">测试方式</div>
+                        <div class="method-toggle" role="group" aria-label="选择阻抗测试方式">
+                            <button type="button" data-impedance-method="single" data-testid="impedance-method-single">单点实时</button>
+                            <button type="button" class="active" data-impedance-method="sweep" data-testid="impedance-method-sweep">自动扫频</button>
+                        </div>
+                        <small id="impedanceMethodHint">按冻结后的频率点列逐点测试</small>
+                    </div>
+
+                    <div class="impedance-control-section" id="impedanceSingleParameters" hidden>
+                        <div class="section-kicker">单点参数</div>
+                        <div class="input-group">
+                            <label for="impedanceSingleFrequency">目标频率（MHz）</label>
+                            <input id="impedanceSingleFrequency" type="number" min="0.05" max="5" step="0.01" value="1.000">
+                        </div>
+                    </div>
+
+                    <div class="impedance-control-section" id="impedanceSweepParameters">
+                        <div class="section-kicker">自动扫频参数</div>
+                        <div class="frequency-grid">
+                            <div class="input-group">
+                                <label for="impedanceSweepStart">起始（MHz）</label>
+                                <input id="impedanceSweepStart" type="number" min="0.05" max="5" step="0.01" value="0.050">
+                            </div>
+                            <div class="input-group">
+                                <label for="impedanceSweepEnd">终止（MHz）</label>
+                                <input id="impedanceSweepEnd" type="number" min="0.05" max="5" step="0.01" value="0.500">
+                            </div>
+                        </div>
+                        <div class="input-group">
+                            <label for="impedanceSweepStep">步进（MHz）</label>
+                            <input id="impedanceSweepStep" type="number" min="0.000001" max="4.95" step="0.01" value="0.050">
+                        </div>
+                        <div class="sweep-preview" id="impedanceSweepPreview" data-testid="impedance-sweep-preview">
+                            等待点列校验
+                        </div>
+                        <details class="sweep-point-list-details" id="impedanceSweepPointDetails" hidden>
+                            <summary>查看完整冻结点列</summary>
+                            <div class="sweep-point-list" id="impedanceSweepPointList" data-testid="impedance-sweep-point-list"></div>
+                        </details>
+                    </div>
+
+                    <div class="impedance-control-section">
+                        <div class="section-kicker">GAIN / DA</div>
+                        <div class="gain-control">
+                            <button type="button" id="impedanceGainMinus" aria-label="GAIN 减一">−</button>
+                            <input id="impedanceGain" type="number" min="0" step="1" value="2048" aria-label="GAIN / DA 数值">
+                            <button type="button" id="impedanceGainPlus" aria-label="GAIN 加一">＋</button>
+                        </div>
+                        <button class="secondary-control-btn" id="impedanceGainReset" type="button">恢复本次初始值</button>
+                        <small>真实范围与步长由正式协议定义；模拟模式仅用于交互验证。</small>
+                    </div>
+
+                    <details class="advanced-settings impedance-advanced-settings">
+                        <summary>高级设置 / 联调</summary>
+                        <label class="disabled-option">
+                            <input type="checkbox" disabled>
+                            外环调节至 200 mArms
+                        </label>
+                        <small>待确认 DA 步长、稳定时间、误差和最大迭代次数后启用。</small>
+                        <label class="mock-option" id="impedanceMockInvalidOption" hidden>
+                            <input type="checkbox" id="impedanceMockInvalidPoint">
+                            模拟第 4 点采样无效
+                        </label>
+                    </details>
+                </aside>
+
+                <section class="impedance-dashboard">
+                    <div class="impedance-metrics" aria-label="实时阻抗读数">
+                        <article class="metric-card">
+                            <span>ACTUAL FREQUENCY</span>
+                            <strong id="impedanceMetricFrequency">--</strong>
+                            <small id="impedanceMetricConfigured">设定频率 --</small>
+                        </article>
+                        <article class="metric-card">
+                            <span>URMS</span>
+                            <strong id="impedanceMetricVoltage">-- V</strong>
+                            <small>负载两端有效值</small>
+                        </article>
+                        <article class="metric-card">
+                            <span>IRMS</span>
+                            <strong id="impedanceMetricCurrent">-- mA</strong>
+                            <small>输出电流有效值</small>
+                        </article>
+                        <article class="metric-card metric-card-primary">
+                            <span>IMPEDANCE |Z|</span>
+                            <strong id="impedanceMetricValue">-- Ω</strong>
+                            <small id="impedanceMetricValidity">等待有效稳定数据</small>
+                        </article>
+                    </div>
+
+                    <div class="impedance-data-grid">
+                        <section class="impedance-panel impedance-chart-panel">
+                            <div class="impedance-panel-header">
+                                <div><span>实时曲线</span><strong>阻抗—频率</strong></div>
+                                <span class="panel-meta" id="impedanceChartMeta">有效点 0</span>
+                            </div>
+                            <div class="impedance-chart-wrap">
+                                <svg id="impedanceChart" role="img" aria-label="阻抗随频率变化曲线"></svg>
+                            </div>
+                        </section>
+
+                        <section class="impedance-panel impedance-table-panel">
+                            <div class="impedance-panel-header">
+                                <div><span>原始与计算数据</span><strong>逐点结果</strong></div>
+                                <span class="panel-meta" id="impedanceTableMeta">共 0 点</span>
+                            </div>
+                            <div class="impedance-table-wrap">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>#</th>
+                                            <th>设定频率</th>
+                                            <th>实际频率</th>
+                                            <th>Urms（V）</th>
+                                            <th>Irms（mA）</th>
+                                            <th>|Z|（Ω）</th>
+                                            <th class="point-status-column">状态</th>
+                                            <th>设备 / 原因</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="impedanceResultsBody" data-testid="impedance-results-body">
+                                        <tr class="empty-table-row"><td colspan="8">尚无测试数据</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </section>
+                    </div>
+
+                    <footer class="impedance-event-log">
+                        <div><span>当前操作</span><strong id="impedanceOperationMessage" aria-live="polite">等待选择设备连接</strong></div>
+                        <ol id="impedanceLogList" aria-label="最近操作日志">
+                            <li>阻抗工作区已加载</li>
+                        </ol>
+                    </footer>
+                </section>
+            </main>
+        </div>
+    </section>
 
     <!-- 脚本 -->
     <script type="module" src="js/main.js"></script>
+    <script type="module" src="js/platform.js"></script>
 </body>
 </html>

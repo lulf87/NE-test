@@ -1,0 +1,973 @@
+.platform-workspace {
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+}
+
+.platform-workspace > .main-container {
+    min-height: 0;
+}
+
+.platform-mode-badge,
+.simulation-badge {
+    display: inline-flex;
+    align-items: center;
+    min-height: 22px;
+    padding: 2px 9px;
+    border: 1px solid rgba(92, 200, 167, 0.45);
+    border-radius: 999px;
+    background: rgba(92, 200, 167, 0.09);
+    color: var(--accent-strong);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+}
+
+.simulation-badge {
+    border-color: rgba(244, 179, 94, 0.55);
+    background: rgba(244, 179, 94, 0.12);
+    color: var(--warning-color);
+}
+
+.toolbar-btn.compact.platform-return-btn {
+    width: auto;
+    flex: 0 0 auto;
+    min-height: 28px;
+    padding: 5px 10px;
+    border-color: rgba(118, 224, 189, 0.34);
+    background: rgba(92, 200, 167, 0.08);
+    -webkit-app-region: no-drag;
+}
+
+.mode-selection {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: grid;
+    place-items: center;
+    overflow: auto;
+    padding: 42px;
+    background:
+        linear-gradient(rgba(255, 255, 255, 0.022) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.022) 1px, transparent 1px),
+        radial-gradient(circle at 18% 12%, rgba(92, 200, 167, 0.12), transparent 32%),
+        radial-gradient(circle at 88% 88%, rgba(106, 166, 255, 0.08), transparent 31%),
+        #0d100e;
+    background-size: 34px 34px, 34px 34px, auto, auto, auto;
+    user-select: none;
+}
+
+.mode-selection-shell {
+    width: min(1120px, 100%);
+    padding: 42px;
+    border: 1px solid #2f3832;
+    border-radius: 18px;
+    background: rgba(20, 24, 21, 0.96);
+    box-shadow: 0 36px 100px rgba(0, 0, 0, 0.48);
+}
+
+.mode-brand {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    padding-bottom: 30px;
+    border-bottom: 1px solid #303833;
+}
+
+.mode-brand-icon {
+    width: 64px;
+    height: 64px;
+    padding: 10px;
+    border: 1px solid rgba(92, 200, 167, 0.38);
+    border-radius: 14px;
+    background: #111713;
+    object-fit: contain;
+}
+
+.mode-eyebrow {
+    display: block;
+    margin-bottom: 6px;
+    color: var(--accent-color);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.2em;
+}
+
+.mode-brand h1 {
+    margin: 0;
+    color: #f4f8f5;
+    font-size: clamp(25px, 3vw, 38px);
+    line-height: 1.2;
+}
+
+.mode-brand p {
+    margin: 8px 0 0;
+    color: var(--text-secondary);
+    font-size: 14px;
+}
+
+.mode-card-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px;
+    padding: 32px 0;
+}
+
+.mode-card {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 16px 18px;
+    min-height: 250px;
+    padding: 26px;
+    overflow: hidden;
+    border: 1px solid #374039;
+    border-radius: 14px;
+    background: linear-gradient(145deg, #1b211d, #141815);
+    color: var(--text-primary);
+    text-align: left;
+    cursor: pointer;
+    transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.mode-card::after {
+    content: '';
+    position: absolute;
+    right: -64px;
+    bottom: -64px;
+    width: 170px;
+    height: 170px;
+    border: 1px solid rgba(92, 200, 167, 0.12);
+    border-radius: 50%;
+    box-shadow: 0 0 0 24px rgba(92, 200, 167, 0.025), 0 0 0 50px rgba(92, 200, 167, 0.018);
+}
+
+.mode-card:hover,
+.mode-card:focus-visible {
+    transform: translateY(-3px);
+    border-color: var(--accent-color);
+    box-shadow: 0 20px 46px rgba(0, 0, 0, 0.3), 0 0 0 3px rgba(92, 200, 167, 0.08);
+}
+
+.mode-card:focus-visible {
+    outline: 2px solid var(--accent-color);
+    outline-offset: 3px;
+}
+
+.mode-card-index {
+    grid-column: 1 / -1;
+    color: var(--text-muted);
+    font-family: 'SFMono-Regular', Consolas, monospace;
+    font-size: 12px;
+    letter-spacing: 0.15em;
+}
+
+.mode-card-icon {
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    border: 1px solid rgba(92, 200, 167, 0.42);
+    border-radius: 12px;
+    background: rgba(92, 200, 167, 0.08);
+    color: var(--accent-strong);
+    font: 800 22px/1 'SFMono-Regular', Consolas, monospace;
+}
+
+.mode-card-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.mode-card-copy strong {
+    font-size: 20px;
+}
+
+.mode-card-copy span {
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.mode-card-action {
+    grid-column: 1 / -1;
+    align-self: end;
+    color: var(--accent-color);
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+}
+
+.mode-selection-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding-top: 20px;
+    border-top: 1px solid #303833;
+    color: var(--text-muted);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+}
+
+.mode-selection-footer span {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.mode-status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--success-color);
+    box-shadow: 0 0 10px rgba(96, 209, 132, 0.55);
+}
+
+.impedance-workspace {
+    background: #0f1110;
+    overflow: hidden;
+}
+
+.impedance-window-header {
+    justify-content: space-between;
+}
+
+.impedance-shell {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.impedance-toolbar {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border-color);
+    background: var(--bg-secondary);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+.impedance-toolbar-title {
+    display: flex;
+    min-width: 190px;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.impedance-toolbar-title span,
+.section-kicker,
+.metric-card > span,
+.impedance-panel-header span,
+.impedance-event-log span {
+    color: var(--text-muted);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.impedance-toolbar-title strong {
+    font-size: 14px;
+}
+
+.impedance-command-actions {
+    flex: 0 1 auto;
+}
+
+.button-symbol {
+    width: 16px;
+    color: currentColor;
+    font-family: 'SFMono-Regular', Consolas, monospace;
+    text-align: center;
+}
+
+.impedance-status-strip {
+    display: grid;
+    grid-template-columns: 1.05fr 1fr 1.25fr 0.8fr 1.6fr;
+    flex: 0 0 auto;
+    gap: 8px;
+    padding: 9px 14px;
+    border-bottom: 1px solid #252c27;
+    background: #121512;
+}
+
+.impedance-status-strip .status-chip {
+    min-width: 0;
+    padding: 7px 10px;
+}
+
+.impedance-status-strip .status-chip strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.impedance-notice {
+    flex: 0 0 auto;
+    padding: 8px 14px;
+    border-bottom: 1px solid;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.impedance-notice strong {
+    margin-right: 8px;
+}
+
+.simulation-notice {
+    border-color: rgba(244, 179, 94, 0.28);
+    background: rgba(244, 179, 94, 0.09);
+    color: #f4c886;
+}
+
+.protocol-notice {
+    border-color: rgba(106, 166, 255, 0.24);
+    background: rgba(106, 166, 255, 0.07);
+    color: #a8c8fb;
+}
+
+.protocol-notice code {
+    padding: 2px 5px;
+    border: 1px solid rgba(106, 166, 255, 0.25);
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.2);
+    color: #dbe9ff;
+    user-select: text;
+}
+
+.impedance-layout {
+    display: grid;
+    grid-template-columns: 294px minmax(0, 1fr);
+    flex: 1;
+    gap: 12px;
+    min-height: 0;
+    padding: 12px 14px 14px;
+    overflow: hidden;
+}
+
+.impedance-control-panel,
+.impedance-panel,
+.metric-card,
+.impedance-event-log {
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: linear-gradient(180deg, var(--panel-raised), #191d1a);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16);
+}
+
+.impedance-control-panel {
+    min-height: 0;
+    padding: 14px;
+    overflow: auto;
+}
+
+.impedance-control-panel .panel-title {
+    margin-bottom: 12px;
+}
+
+.impedance-control-panel .input-group {
+    gap: 5px;
+    margin-bottom: 10px;
+}
+
+.impedance-control-panel .input-group label {
+    font-size: 11px;
+}
+
+.impedance-control-panel input {
+    width: 100%;
+    min-width: 0;
+    padding: 8px 9px;
+    border: 1px solid var(--border-color);
+    border-radius: 5px;
+    outline: 2px solid transparent;
+    outline-offset: 1px;
+    background: var(--panel-pressed);
+    color: var(--text-primary);
+    font: 600 12px/1.25 'SFMono-Regular', Consolas, monospace;
+}
+
+.impedance-control-panel input:focus-visible {
+    border-color: var(--accent-color);
+    outline-color: rgba(118, 224, 189, 0.82);
+    box-shadow: 0 0 0 3px rgba(92, 200, 167, 0.09);
+}
+
+.impedance-control-panel input:disabled {
+    opacity: 0.52;
+    cursor: not-allowed;
+}
+
+.impedance-control-section {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border-color);
+}
+
+.section-kicker {
+    margin-bottom: 9px;
+    color: var(--accent-color);
+}
+
+.method-toggle {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    padding: 3px;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    background: #111411;
+}
+
+.method-toggle button {
+    min-height: 32px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.method-toggle button.active {
+    background: rgba(92, 200, 167, 0.12);
+    color: var(--accent-strong);
+    box-shadow: inset 0 0 0 1px rgba(92, 200, 167, 0.25);
+}
+
+.method-toggle button:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
+.impedance-control-panel small {
+    display: block;
+    margin-top: 6px;
+    color: var(--text-muted);
+    font-size: 10px;
+    line-height: 1.5;
+}
+
+.frequency-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.sweep-preview {
+    min-height: 52px;
+    padding: 8px 9px;
+    border: 1px solid rgba(92, 200, 167, 0.2);
+    border-radius: 5px;
+    background: rgba(92, 200, 167, 0.05);
+    color: var(--text-secondary);
+    font: 10px/1.55 'SFMono-Regular', Consolas, monospace;
+}
+
+.sweep-preview.invalid {
+    border-color: rgba(255, 102, 102, 0.32);
+    background: rgba(255, 102, 102, 0.07);
+    color: #ffabab;
+}
+
+.sweep-point-list-details {
+    margin-top: 7px;
+    border: 1px solid var(--border-color);
+    border-radius: 5px;
+    background: #121612;
+}
+
+.sweep-point-list-details summary {
+    padding: 7px 9px;
+    color: var(--text-secondary);
+    cursor: pointer;
+    font-size: 10px;
+    font-weight: 800;
+}
+
+.sweep-point-list-details summary:focus-visible {
+    outline: 2px solid var(--accent-color);
+    outline-offset: 2px;
+}
+
+.sweep-point-list {
+    max-height: 140px;
+    padding: 8px 9px;
+    overflow: auto;
+    border-top: 1px solid var(--border-color);
+    color: var(--text-muted);
+    font: 10px/1.65 'SFMono-Regular', Consolas, monospace;
+    overflow-wrap: anywhere;
+    user-select: text;
+}
+
+.gain-control {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) 36px;
+    gap: 6px;
+}
+
+.gain-control button,
+.secondary-control-btn {
+    border: 1px solid var(--border-color);
+    border-radius: 5px;
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+    cursor: pointer;
+    font-weight: 800;
+}
+
+.gain-control button:hover:not(:disabled),
+.secondary-control-btn:hover:not(:disabled) {
+    border-color: var(--accent-color);
+    color: var(--accent-strong);
+}
+
+.impedance-workspace .toolbar-btn:focus-visible,
+.method-toggle button:focus-visible,
+.gain-control button:focus-visible,
+.secondary-control-btn:focus-visible,
+.impedance-advanced-settings summary:focus-visible {
+    outline: 2px solid var(--accent-color);
+    outline-offset: 2px;
+}
+
+.secondary-control-btn {
+    width: 100%;
+    margin-top: 7px;
+    padding: 7px 9px;
+    font-size: 10px;
+}
+
+.gain-control button:disabled,
+.secondary-control-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.impedance-advanced-settings {
+    margin-top: 12px;
+    padding: 10px;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    background: #151915;
+}
+
+.impedance-advanced-settings summary {
+    color: var(--text-secondary);
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.disabled-option,
+.mock-option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    color: var(--text-secondary);
+    font-size: 11px;
+}
+
+.disabled-option {
+    opacity: 0.55;
+}
+
+.disabled-option input,
+.mock-option input {
+    width: auto;
+}
+
+.impedance-dashboard {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 12px;
+    min-width: 0;
+    min-height: 0;
+}
+
+.impedance-metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.metric-card {
+    min-width: 0;
+    padding: 13px 15px;
+}
+
+.metric-card > span {
+    display: block;
+    margin-bottom: 6px;
+}
+
+.metric-card strong {
+    display: block;
+    overflow: hidden;
+    color: #f7faf8;
+    font: 800 clamp(18px, 2vw, 27px)/1.15 'SFMono-Regular', Consolas, monospace;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.metric-card small {
+    display: block;
+    margin-top: 6px;
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: 10px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.metric-card-primary {
+    border-color: rgba(92, 200, 167, 0.44);
+    background: linear-gradient(180deg, rgba(40, 71, 58, 0.86), rgba(24, 34, 29, 0.96));
+}
+
+.metric-card-primary strong {
+    color: var(--accent-strong);
+}
+
+.impedance-data-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(470px, 0.95fr);
+    gap: 12px;
+    min-height: 0;
+}
+
+.impedance-panel {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.impedance-panel-header {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 13px;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.impedance-panel-header div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.impedance-panel-header strong {
+    font-size: 13px;
+}
+
+.impedance-panel-header .panel-meta {
+    color: var(--accent-color);
+    font-family: 'SFMono-Regular', Consolas, monospace;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.impedance-chart-wrap,
+.impedance-table-wrap {
+    flex: 1;
+    min-height: 0;
+}
+
+.impedance-chart-wrap {
+    padding: 4px 8px 6px;
+}
+
+#impedanceChart {
+    width: 100%;
+    height: 100%;
+    min-height: 260px;
+}
+
+.impedance-chart-grid {
+    stroke: #364039;
+    stroke-width: 1;
+}
+
+.impedance-chart-label,
+.impedance-chart-axis-title,
+.impedance-chart-empty {
+    fill: #839087;
+    font: 11px 'SFMono-Regular', Consolas, monospace;
+}
+
+.impedance-chart-axis-title {
+    fill: #aeb8b0;
+    font-weight: 700;
+}
+
+.impedance-chart-empty {
+    fill: #7c877f;
+    font-size: 14px;
+}
+
+.impedance-chart-line {
+    stroke: var(--accent-strong);
+    stroke-width: 3;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    filter: drop-shadow(0 0 5px rgba(92, 200, 167, 0.28));
+}
+
+.impedance-chart-point {
+    fill: #0f1110;
+    stroke: var(--accent-strong);
+    stroke-width: 2.5;
+}
+
+.impedance-table-wrap {
+    overflow: auto;
+}
+
+.impedance-table-wrap table {
+    width: 100%;
+    border-collapse: collapse;
+    font: 10px/1.35 'SFMono-Regular', Consolas, monospace;
+}
+
+.impedance-table-wrap th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 9px 8px;
+    border-bottom: 1px solid #465148;
+    background: #202521;
+    color: var(--text-secondary);
+    text-align: right;
+    white-space: nowrap;
+}
+
+.impedance-table-wrap th:first-child,
+.impedance-table-wrap td:first-child,
+.impedance-table-wrap .point-status-column,
+.impedance-table-wrap .point-status-cell {
+    text-align: center;
+}
+
+.impedance-table-wrap td {
+    padding: 8px;
+    border-bottom: 1px solid #2d342f;
+    color: #d9dfda;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.impedance-table-wrap tr.current-row td {
+    background: rgba(92, 200, 167, 0.07);
+}
+
+.impedance-table-wrap tr.invalid-row td {
+    background: rgba(244, 179, 94, 0.055);
+    color: #f0c27e;
+}
+
+.impedance-table-wrap .point-detail-cell {
+    max-width: 220px;
+    overflow: hidden;
+    text-align: left;
+    text-overflow: ellipsis;
+}
+
+.impedance-table-wrap .empty-table-row td {
+    height: 140px;
+    color: var(--text-muted);
+    text-align: center;
+}
+
+.point-status {
+    display: inline-flex;
+    padding: 2px 6px;
+    border: 1px solid rgba(96, 209, 132, 0.3);
+    border-radius: 999px;
+    color: var(--success-color);
+    font-size: 9px;
+}
+
+.point-status.invalid {
+    border-color: rgba(244, 179, 94, 0.4);
+    color: var(--warning-color);
+}
+
+.impedance-event-log {
+    display: grid;
+    grid-template-columns: minmax(230px, 0.7fr) minmax(0, 1.3fr);
+    gap: 14px;
+    padding: 9px 12px;
+}
+
+.impedance-event-log > div {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.impedance-event-log strong {
+    overflow: hidden;
+    color: var(--accent-strong);
+    font-size: 11px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.impedance-event-log ol {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    color: var(--text-muted);
+    font: 10px/1.4 'SFMono-Regular', Consolas, monospace;
+    list-style: none;
+}
+
+.impedance-event-log li {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+@media (max-width: 1220px) {
+    .impedance-toolbar-title {
+        display: none;
+    }
+
+    .impedance-layout {
+        grid-template-columns: 276px minmax(0, 1fr);
+    }
+
+    .impedance-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .impedance-data-grid {
+        grid-template-columns: 1fr;
+        grid-template-rows: minmax(280px, 1fr) minmax(220px, 0.8fr);
+        overflow: auto;
+    }
+}
+
+@media (max-width: 900px) {
+    body {
+        overflow: auto;
+    }
+
+    .mode-selection {
+        position: absolute;
+        padding: 20px;
+    }
+
+    .mode-selection-shell {
+        padding: 24px;
+    }
+
+    .mode-card-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .mode-selection-footer {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .impedance-workspace,
+    .impedance-shell {
+        height: auto;
+        min-height: 100vh;
+        overflow: visible;
+    }
+
+    .impedance-toolbar,
+    .impedance-status-strip {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .impedance-status-strip {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .impedance-layout {
+        grid-template-columns: 1fr;
+        overflow: visible;
+    }
+
+    .impedance-control-panel {
+        overflow: visible;
+    }
+
+    .impedance-dashboard {
+        grid-template-rows: auto auto auto;
+    }
+
+    .impedance-data-grid {
+        grid-template-rows: auto auto;
+        overflow: visible;
+    }
+
+    .impedance-panel {
+        min-height: 320px;
+    }
+
+    .impedance-event-log {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 620px) {
+    .mode-brand {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .mode-card {
+        grid-template-columns: 1fr;
+    }
+
+    .mode-card-copy,
+    .mode-card-action,
+    .mode-card-index {
+        grid-column: 1;
+    }
+
+    .impedance-command-actions,
+    .impedance-command-actions .command-group {
+        width: 100%;
+    }
+
+    .impedance-command-actions {
+        flex-wrap: wrap;
+    }
+
+    .impedance-metrics,
+    .impedance-status-strip {
+        grid-template-columns: 1fr;
+    }
+}
+
+[hidden] {
+    display: none;
+}

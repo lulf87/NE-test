@@ -216,6 +216,20 @@ test.describe('调试模式端到端验收', () => {
             browserConsoleState
         }, null, 2));
     });
+
+    test('返回模式选择后暂停调试回放', async ({ page }) => {
+        await page.goto('/?debug=1');
+        await page.getByTestId('debug-import-input').setInputFiles(fixturePath);
+        await page.getByTestId('debug-play').click();
+        await expect(page.getByTestId('debug-pause')).toBeEnabled();
+
+        await page.locator('#thermalReturnModeBtn').click();
+        await expect(page.getByTestId('mode-selection')).toBeVisible();
+        const frameAtExit = await page.locator('#debugCurrentFrame').textContent();
+
+        await page.waitForTimeout(1200);
+        await expect(page.locator('#debugCurrentFrame')).toHaveText(frameAtExit);
+    });
 });
 
 function expectValidPointId(pointId) {
