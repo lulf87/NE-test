@@ -1362,6 +1362,16 @@
         flex-direction: column;
     }
 
+    .impedance-command-actions .command-group {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .impedance-command-actions .toolbar-btn,
+    .impedance-export-control {
+        width: 100%;
+    }
+
     .impedance-header-right {
         gap: 7px;
     }
@@ -1432,6 +1442,17 @@
         flex-wrap: wrap;
     }
 
+    .impedance-workspace .impedance-toolbar .toolbar-btn span {
+        display: inline-flex;
+    }
+
+    .impedance-workspace .impedance-toolbar .toolbar-btn {
+        min-width: 0;
+        min-height: 44px;
+        padding-inline: 7px;
+        font-size: 11px;
+    }
+
     .impedance-header-right .platform-return-btn {
         padding-inline: 7px;
         font-size: 10px;
@@ -1455,7 +1476,13 @@
     }
 
     .impedance-control-panel input {
+        min-height: 44px;
         font-size: 16px;
+    }
+
+    .method-toggle button,
+    .gain-control button {
+        min-height: 44px;
     }
 
     .impedance-table-wrap table {
