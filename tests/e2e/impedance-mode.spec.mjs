@@ -27,6 +27,8 @@ test.describe('阻抗测试模式端到端验收', () => {
         await expect(page.getByTestId('impedance-protocol-notice')).toBeVisible();
         await expect(page.getByTestId('impedance-simulation-banner')).toBeHidden();
         await expect(page.locator('#impedanceGain')).toBeDisabled();
+        await expect(page.locator('#impedanceGain')).toHaveValue('');
+        await expect(page.locator('#impedanceGain')).toHaveAttribute('placeholder', '协议待定');
         await expect(page.getByTestId('impedance-start')).toBeDisabled();
 
         await expect(page.getByTestId('impedance-generate-list')).toBeEnabled();
@@ -48,6 +50,7 @@ test.describe('阻抗测试模式端到端验收', () => {
         await page.goto('/?mode=impedance&impedanceDebug=1');
 
         await expect(page.getByTestId('impedance-simulation-banner')).toBeVisible();
+        await expect(page.locator('#impedanceGain')).toHaveValue('2048');
         await page.getByTestId('impedance-connect').click();
         await expect(page.locator('#impedanceStateStatus')).toHaveText('就绪');
         await expect(page.locator('#impedanceDeviceName')).toHaveText('IMP-SIM-01');

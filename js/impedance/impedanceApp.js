@@ -26,6 +26,7 @@ import {
 
 const SOFTWARE_VERSION = '2.1.0';
 const MAX_VISIBLE_MEASUREMENTS = 250;
+const SIMULATION_DEFAULT_GAIN = 2048;
 const STATE_LABELS = Object.freeze({
     [IMPEDANCE_STATES.DISCONNECTED]: '未连接',
     [IMPEDANCE_STATES.CONNECTING]: '连接中',
@@ -83,7 +84,9 @@ class ImpedanceApp {
         this.stopRequestedReason = null;
         this.lastExportedAt = null;
         this.touchedFields = new Set();
-        this.initialGain = Number(this.element('impedanceGain').value);
+        const gainInput = this.element('impedanceGain');
+        if (this.simulation) gainInput.value = String(SIMULATION_DEFAULT_GAIN);
+        this.initialGain = this.simulation ? Number(gainInput.value) : null;
         this.chart = new ImpedanceChart(this.element('impedanceChart'));
         this.controller = new ImpedanceTestController({
             adapter: this.adapter,
