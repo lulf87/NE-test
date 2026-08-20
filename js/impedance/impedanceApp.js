@@ -290,6 +290,8 @@ class ImpedanceApp {
             this.currentDeviceInfo = this.controller.getDeviceInfo();
             this.results = [];
             this.chart.render([]);
+            this.element('impedanceAdvancedSettings').open = false;
+            this.element('impedanceAdvancedSettings').closest('.impedance-control-panel')?.scrollTo(0, 0);
             this.sessionStartedAt = new Date();
             this.sessionEndedAt = null;
             this.sessionEndReason = '运行中';

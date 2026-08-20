@@ -536,9 +536,13 @@
 }
 
 .impedance-control-section {
-    margin-top: 9px;
-    padding-top: 9px;
+    margin-top: 7px;
+    padding-top: 7px;
     border-top: 1px solid var(--border-color);
+}
+
+#impedanceMethodHint {
+    display: none;
 }
 
 .section-kicker {
