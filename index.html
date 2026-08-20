@@ -432,9 +432,18 @@
                 <span class="platform-mode-badge">阻抗测试</span>
                 <span class="simulation-badge" id="impedanceHeaderSimulationBadge" hidden>模拟联调</span>
             </div>
-            <button class="toolbar-btn compact platform-return-btn" id="impedanceReturnModeBtn" type="button">
-                返回模式选择
-            </button>
+            <div class="impedance-header-right">
+                <div class="impedance-device-summary" id="impedanceDeviceSummary" aria-label="设备信息">
+                    <span>设备名称：<strong id="impedanceDeviceName">设备未报告</strong></span>
+                    <i aria-hidden="true"></i>
+                    <span>固件版本：<strong id="impedanceFirmwareVersion">设备未报告</strong></span>
+                    <i aria-hidden="true"></i>
+                    <span>协议版本：<strong id="impedanceProtocolVersion">设备未报告</strong></span>
+                </div>
+                <button class="toolbar-btn compact platform-return-btn" id="impedanceReturnModeBtn" type="button">
+                    返回模式选择
+                </button>
+            </div>
         </header>
 
         <div class="impedance-shell">
@@ -461,9 +470,15 @@
                         </button>
                     </div>
                     <div class="command-group">
-                        <button class="toolbar-btn" id="impedanceExportBtn" type="button" data-testid="impedance-export" disabled>
-                            <span class="button-symbol">⇩</span><span>导出 CSV</span>
+                        <button class="toolbar-btn" id="impedanceNewTestBtn" type="button" data-testid="impedance-new-test" disabled>
+                            <span class="button-symbol">＋</span><span>新建测试</span>
                         </button>
+                        <span class="impedance-export-control">
+                            <button class="toolbar-btn" id="impedanceExportBtn" type="button" data-testid="impedance-export" disabled>
+                                <span class="button-symbol">⇩</span><span>导出 CSV</span>
+                            </button>
+                            <i class="unexported-indicator" id="impedanceUnexportedIndicator" title="存在未导出结果" hidden></i>
+                        </span>
                     </div>
                 </div>
             </div>
@@ -471,12 +486,17 @@
             <div class="impedance-status-strip" aria-label="阻抗测试状态">
                 <div class="status-chip status-chip-led">
                     <i class="led" id="impedanceConnectionLed"></i>
-                    <span>设备</span><strong id="impedanceConnectionStatus">离线</strong>
+                    <span>设备状态</span><strong id="impedanceConnectionStatus">未连接</strong>
                 </div>
                 <div class="status-chip"><span>测试方式</span><strong id="impedanceMethodStatus">自动扫频</strong></div>
-                <div class="status-chip"><span>状态</span><strong id="impedanceStateStatus">未连接</strong></div>
-                <div class="status-chip"><span>进度</span><strong id="impedanceProgressStatus">0 / 0</strong></div>
-                <div class="status-chip alarm-chip"><span>提示</span><strong id="impedanceAlarmStatus">正常</strong></div>
+                <div class="status-chip"><span>运行阶段</span><strong id="impedanceStateStatus">未连接</strong></div>
+                <div class="status-chip impedance-progress-chip">
+                    <span>扫频进度</span>
+                    <strong id="impedanceProgressStatus">0 / 0 点</strong>
+                    <span class="impedance-progress-track" aria-hidden="true"><i id="impedanceProgressFill"></i></span>
+                </div>
+                <div class="status-chip safety-chip"><span>安全状态</span><strong id="impedanceSafetyStatus">输出已停止 · 安全</strong></div>
+                <div class="status-chip alarm-chip"><span>系统提示</span><strong id="impedanceAlarmStatus" aria-live="polite">协议待接入</strong></div>
             </div>
 
             <div class="impedance-notice simulation-notice" id="impedanceSimulationBanner" data-testid="impedance-simulation-banner" hidden>
@@ -490,15 +510,20 @@
             </div>
 
             <main class="impedance-layout">
-                <aside class="impedance-control-panel" aria-label="阻抗测试设置">
+                <aside class="impedance-sidebar" aria-label="阻抗测试设置">
+                    <section class="impedance-control-panel">
                     <div class="panel-title">测试设置</div>
-                    <div class="input-group">
-                        <label for="impedanceOperator">测试人员</label>
-                        <input id="impedanceOperator" type="text" placeholder="请输入测试人员姓名" autocomplete="off">
-                    </div>
-                    <div class="input-group">
-                        <label for="impedanceReportCode">报告编号</label>
-                        <input id="impedanceReportCode" type="text" placeholder="请输入报告编号" autocomplete="off">
+                    <div class="impedance-metadata-grid">
+                        <div class="input-group">
+                            <label for="impedanceOperator">测试人员</label>
+                            <input id="impedanceOperator" type="text" placeholder="请输入姓名" autocomplete="off" aria-describedby="impedanceOperatorError">
+                            <small class="input-error-message" id="impedanceOperatorError" hidden></small>
+                        </div>
+                        <div class="input-group">
+                            <label for="impedanceReportCode">报告编号</label>
+                            <input id="impedanceReportCode" type="text" placeholder="请输入编号" autocomplete="off" aria-describedby="impedanceReportCodeError">
+                            <small class="input-error-message" id="impedanceReportCodeError" hidden></small>
+                        </div>
                     </div>
 
                     <div class="impedance-control-section">
@@ -514,58 +539,81 @@
                         <div class="section-kicker">单点参数</div>
                         <div class="input-group">
                             <label for="impedanceSingleFrequency">目标频率（MHz）</label>
-                            <input id="impedanceSingleFrequency" type="number" min="0.05" max="5" step="0.01" value="1.000">
+                            <input id="impedanceSingleFrequency" type="number" min="0.05" max="5" step="0.01" value="1.000" aria-describedby="impedanceSingleFrequencyError">
+                            <small class="input-error-message" id="impedanceSingleFrequencyError" hidden></small>
                         </div>
                     </div>
 
                     <div class="impedance-control-section" id="impedanceSweepParameters">
-                        <div class="section-kicker">自动扫频参数</div>
-                        <div class="frequency-grid">
+                        <div class="impedance-section-heading">
+                            <div class="section-kicker">扫频参数</div>
+                            <button class="sweep-generate-btn" id="impedanceGenerateListBtn" type="button" data-testid="impedance-generate-list" disabled>
+                                <span aria-hidden="true">✓</span><span>生成测试列表</span>
+                            </button>
+                        </div>
+                        <div class="frequency-grid frequency-grid-three">
                             <div class="input-group">
                                 <label for="impedanceSweepStart">起始（MHz）</label>
-                                <input id="impedanceSweepStart" type="number" min="0.05" max="5" step="0.01" value="0.050">
+                                <input id="impedanceSweepStart" type="number" min="0.05" max="5" step="0.01" value="0.050" aria-describedby="impedanceSweepStartError">
+                                <small class="input-error-message" id="impedanceSweepStartError" hidden></small>
                             </div>
                             <div class="input-group">
                                 <label for="impedanceSweepEnd">终止（MHz）</label>
-                                <input id="impedanceSweepEnd" type="number" min="0.05" max="5" step="0.01" value="0.500">
+                                <input id="impedanceSweepEnd" type="number" min="0.05" max="5" step="0.01" value="0.500" aria-describedby="impedanceSweepEndError">
+                                <small class="input-error-message" id="impedanceSweepEndError" hidden></small>
+                            </div>
+                            <div class="input-group">
+                                <label for="impedanceSweepStep">步进（MHz）</label>
+                                <input id="impedanceSweepStep" type="number" min="0.000001" max="4.95" step="0.01" value="0.050" aria-describedby="impedanceSweepStepError">
+                                <small class="input-error-message" id="impedanceSweepStepError" hidden></small>
                             </div>
                         </div>
-                        <div class="input-group">
-                            <label for="impedanceSweepStep">步进（MHz）</label>
-                            <input id="impedanceSweepStep" type="number" min="0.000001" max="4.95" step="0.01" value="0.050">
-                        </div>
                         <div class="sweep-preview" id="impedanceSweepPreview" data-testid="impedance-sweep-preview">
-                            等待点列校验
+                            参数有效后生成测试列表
                         </div>
-                        <details class="sweep-point-list-details" id="impedanceSweepPointDetails" hidden>
-                            <summary>查看完整冻结点列</summary>
-                            <div class="sweep-point-list" id="impedanceSweepPointList" data-testid="impedance-sweep-point-list"></div>
-                        </details>
                     </div>
 
                     <div class="impedance-control-section">
-                        <div class="section-kicker">GAIN / DA</div>
+                        <div class="impedance-section-heading">
+                            <div class="section-kicker" id="impedanceGainLabel">模拟参数 GAIN / DA</div>
+                            <button class="gain-reset-link" id="impedanceGainReset" type="button">恢复初始值</button>
+                        </div>
                         <div class="gain-control">
                             <button type="button" id="impedanceGainMinus" aria-label="GAIN 减一">−</button>
-                            <input id="impedanceGain" type="number" min="0" step="1" value="2048" aria-label="GAIN / DA 数值">
+                            <input id="impedanceGain" type="number" min="0" step="1" value="2048" aria-label="GAIN / DA 数值" aria-describedby="impedanceGainError impedanceGainHint">
                             <button type="button" id="impedanceGainPlus" aria-label="GAIN 加一">＋</button>
                         </div>
-                        <button class="secondary-control-btn" id="impedanceGainReset" type="button">恢复本次初始值</button>
-                        <small>真实范围与步长由正式协议定义；模拟模式仅用于交互验证。</small>
+                        <small class="input-error-message" id="impedanceGainError" hidden></small>
+                        <label class="disabled-option outer-loop-option">
+                            <input type="checkbox" disabled>
+                            正式协议 200 mArms 外环调节
+                        </label>
+                        <small id="impedanceGainHint">模拟步进与范围不代表硬件限制。</small>
                     </div>
 
-                    <details class="advanced-settings impedance-advanced-settings">
+                    <details class="advanced-settings impedance-advanced-settings" id="impedanceAdvancedSettings">
                         <summary>高级设置 / 联调</summary>
-                        <label class="disabled-option">
-                            <input type="checkbox" disabled>
-                            外环调节至 200 mArms
-                        </label>
-                        <small>待确认 DA 步长、稳定时间、误差和最大迭代次数后启用。</small>
                         <label class="mock-option" id="impedanceMockInvalidOption" hidden>
                             <input type="checkbox" id="impedanceMockInvalidPoint">
                             模拟第 4 点采样无效
                         </label>
                     </details>
+                </section>
+
+                <section class="impedance-session-summary" aria-label="本次会话摘要">
+                    <span class="session-summary-title">本次会话摘要</span>
+                    <div class="session-summary-grid">
+                        <div><span>开始</span><strong id="impedanceSessionStart">--</strong></div>
+                        <div><span>结束</span><strong id="impedanceSessionEnd">--</strong></div>
+                        <div><span>计划/完成</span><strong id="impedanceSessionProgress">0 / 0</strong></div>
+                        <div><span>有效/无效</span><strong id="impedanceSessionValidity">0 / 0</strong></div>
+                        <div><span>结束原因</span><strong id="impedanceSessionEndReason">未开始</strong></div>
+                        <div><span>导出状态</span><strong id="impedanceSessionExportStatus">无数据</strong></div>
+                    </div>
+                    <div class="session-protection-note">
+                        <span>未导出结果保护</span><strong id="impedanceProtectionStatus">已启用</strong>
+                    </div>
+                </section>
                 </aside>
 
                 <section class="impedance-dashboard">
@@ -592,7 +640,7 @@
                         </article>
                     </div>
 
-                    <div class="impedance-data-grid">
+                    <div class="impedance-data-grid" id="impedanceDataGrid">
                         <section class="impedance-panel impedance-chart-panel">
                             <div class="impedance-panel-header">
                                 <div><span>实时曲线</span><strong>阻抗—频率</strong></div>
@@ -603,27 +651,33 @@
                             </div>
                         </section>
 
-                        <section class="impedance-panel impedance-table-panel">
+                        <section class="impedance-panel impedance-table-panel" id="impedanceTablePanel">
                             <div class="impedance-panel-header">
-                                <div><span>原始与计算数据</span><strong>逐点结果</strong></div>
-                                <span class="panel-meta" id="impedanceTableMeta">共 0 点</span>
+                                <div><span>仅自动扫频数据</span><strong>自动扫频测试列表</strong></div>
+                                <span class="panel-meta" id="impedanceTableMeta">0 个点位</span>
                             </div>
                             <div class="impedance-table-wrap">
                                 <table>
+                                    <colgroup>
+                                        <col class="result-col-index">
+                                        <col class="result-col-frequency">
+                                        <col class="result-col-current">
+                                        <col class="result-col-voltage">
+                                        <col class="result-col-impedance">
+                                        <col class="result-col-status">
+                                    </colgroup>
                                     <thead>
                                         <tr>
-                                            <th>#</th>
-                                            <th>设定频率</th>
-                                            <th>实际频率</th>
-                                            <th>Urms（V）</th>
-                                            <th>Irms（mA）</th>
-                                            <th>|Z|（Ω）</th>
+                                            <th>序号</th>
+                                            <th>实际频率<small>MHz</small></th>
+                                            <th>实际电流<small>mA</small></th>
+                                            <th>实际电压<small>V</small></th>
+                                            <th>计算阻抗<small>Ω</small></th>
                                             <th class="point-status-column">状态</th>
-                                            <th>设备 / 原因</th>
                                         </tr>
                                     </thead>
                                     <tbody id="impedanceResultsBody" data-testid="impedance-results-body">
-                                        <tr class="empty-table-row"><td colspan="8">尚无测试数据</td></tr>
+                                        <tr class="empty-table-row"><td colspan="6">请先生成自动扫频测试列表</td></tr>
                                     </tbody>
                                 </table>
                             </div>

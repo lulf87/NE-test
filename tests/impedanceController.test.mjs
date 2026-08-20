@@ -162,6 +162,22 @@ test('模拟数据标记由控制器边界强制，不依赖设备原始字段',
     assert.equal(controller.getMeasurements()[0].simulation, true);
 });
 
+test('新建测试清空控制器结果但保留设备连接和测试方式', async () => {
+    const adapter = new MockImpedanceDeviceAdapter({ latencyMs: 0 });
+    const controller = new ImpedanceTestController({ adapter });
+    await controller.connect();
+    const plan = buildSweepPlan({ startHz: 50_000, endHz: 50_000, stepHz: 50_000 });
+    await controller.startSweep(plan, { gain: 2048 });
+
+    controller.resetSession();
+
+    assert.equal(controller.getMeasurements().length, 0);
+    assert.equal(controller.getState().status, IMPEDANCE_STATES.READY);
+    assert.equal(controller.getState().connected, true);
+    assert.equal(controller.getState().method, 'sweep');
+    assert.equal(controller.getState().currentPoint, 0);
+});
+
 class NonAbortAwareMeasureAdapter extends MockImpedanceDeviceAdapter {
     constructor({ rejectAfterRelease = false } = {}) {
         super({ latencyMs: 0 });

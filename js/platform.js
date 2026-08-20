@@ -93,6 +93,7 @@ async function returnFromImpedanceMode() {
     if (activeMode !== 'impedance' || !impedanceApp) return;
     const result = await impedanceApp.deactivate();
     if (!result.ok) {
+        if (result.cancelled) return;
         showMessage('不能切换模式', result.message, 'warning');
         return;
     }

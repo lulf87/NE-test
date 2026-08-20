@@ -93,6 +93,21 @@ export function transitionImpedanceState(state, event) {
                 lastMeasurement: null
             };
             break;
+        case 'RESET_SESSION':
+            if (!state.safe || state.status === IMPEDANCE_STATES.CONNECTING || isActiveImpedanceState(state.status)) {
+                throw new Error(`状态 ${state.status} 尚未安全结束，不能新建测试`);
+            }
+            nextStatus = state.connected ? IMPEDANCE_STATES.READY : IMPEDANCE_STATES.DISCONNECTED;
+            basePatch = {
+                safe: true,
+                error: null,
+                message: state.connected ? '新测试已就绪' : '新测试待连接设备',
+                currentPoint: 0,
+                totalPoints: 0,
+                currentFrequencyHz: null,
+                lastMeasurement: null
+            };
+            break;
         case 'SET_METHOD':
             if (!canSwitchImpedanceMethod(state)) {
                 throw new Error(`状态 ${state.status} 不允许切换测试方式`);
