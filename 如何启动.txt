@@ -8,7 +8,7 @@
 Linux/Mac 系统：
   在终端中执行：
   
-  cd web-standalone
+  cd NE-test
   ./start.sh
 
 Windows 系统：
@@ -20,7 +20,7 @@ Windows 系统：
 方法2: 使用Python命令（通用）
 ------------------------------
 
-在终端中进入 web-standalone 目录，然后执行：
+在终端中进入 NE-test 目录，然后执行：
 
   python3 -m http.server 8000
 
@@ -57,7 +57,7 @@ Windows 系统：
 
 在 macOS Finder 中：
   1. 按 Command + Shift + . 显示隐藏文件
-  2. 或者使用终端查看：ls -la web-standalone/
+  2. 或者使用终端查看：ls -la NE-test/
 
 在 Windows 资源管理器中：
   1. 查看 -> 显示 -> 文件扩展名
@@ -66,12 +66,9 @@ Windows 系统：
 直接运行命令：
   即使看不到文件，也可以直接在终端执行：
 
-  cd /Users/lulingfeng/Documents/工作/个人工作/设备采购/定制采购/中性电极温升测试仪二代/应用软件/源码/2025.10.31/web-standalone
+  cd "你的完整路径/NE-test"
   python3 -m http.server 8000
 
-或者：
-
-  cd "你的完整路径/web-standalone"
-  python3 -m http.server 8000
+页面启动后先选择热效应测试或阻抗测试；真实阻抗协议尚未配置时不会请求串口或发送输出帧。
 
 ================================================================================

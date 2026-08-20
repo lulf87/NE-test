@@ -1,21 +1,24 @@
-中性电极温升测试仪 - 网页版启动说明
+中性电极质量检测系统 - 网页版启动说明
 =============================================
 
 快速启动
 --------
 
 方法1: 使用Python（推荐）
-  cd web-standalone
+  cd NE-test
   python3 -m http.server 8000
   
 然后访问: http://localhost:8000
 
 方法2: 使用Node.js
-  cd web-standalone
+  cd NE-test
   npm install
   npm start
   
 然后访问: http://localhost:8000
+
+页面启动后先选择“中性电极热效应测试”或“中性电极阻抗测试”。
+真实阻抗协议尚未配置时，阻抗工作区保持禁用输出；模拟联调入口见 README.md。
 
 浏览器要求
 ----------
