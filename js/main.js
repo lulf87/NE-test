@@ -31,6 +31,7 @@ let latestTemperatureRiseResults = null;
 let sessionTemperatureRiseResults = null;
 let testStartTime = null;
 let elapsedTimer = null;
+let thermalOperationActive = false;
 let debugController = null;
 let isDebugMode = false;
 let debugStatusText = '';
@@ -352,7 +353,17 @@ async function handleConnect() {
  * 处理断开连接
  */
 async function handleDisconnect() {
+    if (thermalOperationActive || tempReadingTimer) {
+        showMessage('不能断开设备', '热效应测试仍在运行或正在持续采集温度，请先完成停止流程。', 'warning');
+        return false;
+    }
+
     await closeSerial();
+    if (isSerialConnected()) {
+        showMessage('断开失败', '串口尚未安全关闭，请重试或检查设备连接。', 'warning');
+        return false;
+    }
+    thermalOperationActive = false;
 
     const led = document.getElementById('ledIndicator');
     if (led) {
@@ -383,6 +394,7 @@ async function handleDisconnect() {
     if (progressBar) {
         progressBar.container.style.display = 'none';
     }
+    return true;
 }
 
 /**
@@ -412,6 +424,7 @@ function handleStartTest() {
     // 重置状态
     firstReadTemp = true;  // 重置首次读取标志
     isStartElec = true;
+    thermalOperationActive = true;
     oneSaveFileFlag = true;
     labelError = true;
     currentDate = formatTimestamp();
@@ -446,6 +459,7 @@ function handleStartTest() {
     startParameterSetting().catch(error => {
         console.error('参数设置失败:', error);
         showMessage('错误', '参数设置失败: ' + error.message);
+        abortTestStart();
     });
 }
 
@@ -529,6 +543,7 @@ async function startParameterSetting() {
 
 function abortTestStart() {
     isStartElec = false;
+    thermalOperationActive = false;
     lockTestParameters(false);
     stopElapsedTimer();
     updateStatusBar({ dataStatus: '参数设置失败', alarmStatus: '正常' });
@@ -762,7 +777,7 @@ function updateResultPanel() {
 function getCurrentTestStatusText() {
     if (isDebugMode) return debugStatusText || (latestTemperatureRiseResults ? '调试完成' : '调试待加载');
     if (!labelError) return '异常';
-    if (tempReadingTimer || isStartElec) return '测试中';
+    if (thermalOperationActive || tempReadingTimer || isStartElec) return '测试中';
     if (latestTemperatureRiseResults) return '已完成';
     return '待开始';
 }
@@ -1121,7 +1136,14 @@ function handleAlarm(value, msg) {
 /**
  * 处理参数设置完成
  */
-async function handleParameterSet() {
+async function handleParameterSet(success) {
+    if (!success) {
+        console.error('参数设置应答失败');
+        showMessage('参数设置失败', '设备拒绝或未确认测试参数，请检查设置后重试。', 'warning');
+        abortTestStart();
+        return;
+    }
+
     console.log('参数设置完成');
     updateStatusBar({ dataStatus: '读取基准温度', alarmStatus: '正常' });
 
@@ -1137,6 +1159,7 @@ async function handleParameterSet() {
     } else {
         console.error('❌ 温度读取命令发送失败');
         showMessage('错误', '无法读取温度，请检查串口连接');
+        abortTestStart();
     }
 }
 
@@ -1151,6 +1174,20 @@ function handleElecState(state) {
     } else if (state === 0x02 && isStartElec) {
         console.log('正在放电');
         isStartElec = false;
+    } else if (state === 0x03 && !labelError) {
+        console.log('设备已断电，报警流程确认进入安全状态');
+        if (tempReadingTimer) {
+            clearInterval(tempReadingTimer);
+            tempReadingTimer = null;
+        }
+        isStartElec = false;
+        thermalOperationActive = false;
+        progressBar.container.style.display = 'none';
+        document.getElementById('stopTestBtn').disabled = true;
+        lockTestParameters(false);
+        stopElapsedTimer();
+        updateStatusBar({ dataStatus: '已安全停止' });
+        updateResultPanel();
     } else if (state === 0x03 && labelError) {
         console.log('设备已断电，开始6秒持续读取温度');
 
@@ -1209,6 +1246,7 @@ async function readTemperatureOnce() {
  */
 function finishTest() {
     console.log('6秒持续读取完成，测试结束');
+    thermalOperationActive = false;
 
     // 显示全程最高温升对应的数据
     if (sessionMaxRiseData) {
@@ -1276,17 +1314,57 @@ function updateProgressBar(remainingTime) {
  */
 function handleDischargeControl(success) {
     if (success) {
-        console.log('放电成功');
+        console.log('放电控制命令已确认');
         document.getElementById('stopTestBtn').disabled = false;
         document.getElementById('exportReportBtn').disabled = true;
         document.getElementById('bottomExportReportBtn').disabled = true;
-        updateStatusBar({ dataStatus: '放电中', alarmStatus: '正常' });
+        updateStatusBar({ dataStatus: '控制命令已确认', alarmStatus: '正常' });
     } else {
-        console.log('放电失败');
-        lockTestParameters(false);
-        stopElapsedTimer();
-        updateStatusBar({ dataStatus: '放电失败', alarmStatus: '正常' });
+        console.log('放电控制命令失败，设备输出状态未确认');
+        document.getElementById('stopTestBtn').disabled = false;
+        updateStatusBar({ dataStatus: '安全状态未确认', alarmStatus: '放电控制失败' });
+        showMessage('安全状态未确认', '设备未确认放电控制命令；请重试停止，必要时断电检查。', 'warning');
     }
+}
+
+export function activateThermalMode() {
+    setDataReceivedCallback(handleSerialData);
+    updateStatusBar();
+    window.setTimeout(() => window.dispatchEvent(new Event('resize')), 0);
+}
+
+export function canLeaveThermalMode() {
+    return !thermalOperationActive && !tempReadingTimer;
+}
+
+export async function deactivateThermalMode() {
+    if (!canLeaveThermalMode()) {
+        return {
+            ok: false,
+            message: '热效应测试仍在运行或正在持续采集温度，请先完成停止流程。'
+        };
+    }
+
+    if (isSerialConnected()) {
+        const disconnected = await handleDisconnect();
+        if (!disconnected) {
+            return {
+                ok: false,
+                message: '串口尚未安全关闭，不能返回模式选择。'
+            };
+        }
+    }
+    debugController?.playback?.pause?.();
+    setDataReceivedCallback(null);
+    return { ok: true };
+}
+
+export function getThermalModeState() {
+    return {
+        active: thermalOperationActive || Boolean(tempReadingTimer),
+        connected: isSerialConnected(),
+        safeToLeave: canLeaveThermalMode()
+    };
 }
 
 /**
@@ -1325,6 +1403,8 @@ async function handleTemperatureData(temperatureMatrix) {
             console.log('发送放电命令成功');
         } else {
             console.error('发送放电命令失败');
+            document.getElementById('stopTestBtn').disabled = false;
+            showMessage('安全状态未确认', '放电命令发送失败，不能确认设备未输出；请先断电并检查设备。', 'warning');
         }
     } else if (!isStartElec) {
         // 这是独立的"读取温度"操作，不开始测试

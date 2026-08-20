@@ -398,8 +398,8 @@ function processFrame(frame, callbacks = {}) {
             
         case CMD.PARASET:
             // 参数配置完成应答
-            if (payload && payload.length > 0 && payload[0] === 0x01 && callbacks.onParameterSet) {
-                callbacks.onParameterSet();
+            if (callbacks.onParameterSet) {
+                callbacks.onParameterSet(Boolean(payload && payload.length > 0 && payload[0] === 0x01));
             }
             break;
             
@@ -577,4 +577,3 @@ export {
     processFrame,
     CMD
 };
-

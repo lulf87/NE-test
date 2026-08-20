@@ -61,12 +61,12 @@ async function closeSerial() {
     try {
         if (reader) {
             await reader.cancel();
-            await reader.release();
+            reader.releaseLock();
             reader = null;
         }
         
         if (writer) {
-            await writer.release();
+            writer.releaseLock();
             writer = null;
         }
         
@@ -314,4 +314,3 @@ export {
     isSerialConnected,
     setDataReceivedCallback
 };
-
