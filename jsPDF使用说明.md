@@ -1,5 +1,7 @@
 # jsPDF 使用说明
 
+> 当前项目已经通过 `index.html` 加载 jsPDF 2.5.1，并在 `js/report.js` 中使用 `window.jspdf`。正常运行无需再修改导入代码；下文用于维护 CDN 配置或改用 npm 时参考。
+
 ## 安装jsPDF
 
 网页版需要使用jsPDF库来生成PDF报告。有两种使用方式：
@@ -15,46 +17,32 @@
 ### 方法2: npm安装
 
 ```bash
-cd web-standalone
+cd NE-test
 npm install jspdf
 ```
 
-## 如果使用CDN方式
+## 当前 CDN 配置（已完成）
 
-需要修改 `js/report.js` 和 `js/main.js` 中的导入方式：
+`index.html` 已在页面脚本之前加载 jsPDF：
 
-### 修改 report.js
-
-将：
-```javascript
-import jsPDF from 'jspdf';
+```html
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 ```
 
-改为使用全局变量：
+`js/report.js` 当前使用：
+
 ```javascript
-// 直接使用全局 jsPDF
-const { jsPDF } = window.jspdf;
+const { jsPDF } = window.jspdf || {};
 ```
 
-### 修改 main.js
-
-在文件开头添加：
-```javascript
-import { jsPDF } from 'jspdf';
-// 改为
-const { jsPDF } = window.jspdf;
-```
-
-## 最简单的方案
-
-推荐使用CDN方式，无需安装任何依赖：
+## 重新配置 CDN 时
 
 1. 在 `index.html` 的 `</head>` 之前添加：
 ```html
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 ```
 
-2. 修改 `js/report.js`，将导入改为：
+2. 确认 `js/report.js` 使用全局变量：
 ```javascript
 const { jsPDF } = window.jspdf || {};
 ```

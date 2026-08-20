@@ -274,6 +274,13 @@ temperature = int16(High << 8 | Low) / 256.0 + 25.0
 - 浏览器是否支持 WebGL
 - 是否已收到有效温度数据
 
+## 文档导航
+
+- 当前阻抗交付：[软件需求基线](docs/requirements/impedance-test-requirements.md)、[首个集成 PR 架构](docs/architecture/impedance-pr-plan.md)、[公开源调研](docs/research/open-source-survey.md)、[验证记录](docs/testing/impedance-verification.md)和[变更记录](CHANGELOG.md)。
+- 热效应操作：[功能说明](功能说明.md)、[3D 热力图](3D热力图使用说明.md)、[6 秒持续温度读取](6秒温度读取功能说明.md)和[电流偏移](电流偏移功能说明.md)。
+- 安装与排查：[串口调试指南](调试指南.md)、[Mac 串口驱动](Mac串口驱动安装说明.md)、[jsPDF 说明](jsPDF使用说明.md)、[350 mA 过流调试](350mA测试调试.md)和[资源目录](assets/README.md)。
+- 历史设计记录：[Qt 到 Web 转换说明](转换说明.md)、[测试流程分析](测试流程分析.md)、[测试流程确认](测试流程确认.md)和[原热效应项目完成清单](项目完成清单.md)。这些文件记录设计背景，不替代当前验证记录。
+
 ## 交付说明
 
 独立交付时保留整个 `NE-test/` 目录即可。可以不带以下内容：
