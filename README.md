@@ -203,6 +203,8 @@ npm run test:e2e
 
 也可分别执行 `npm run test:e2e:thermal` 和 `npm run test:e2e:impedance`。阻抗模拟测试会覆盖扫频完成、无效点、CSV 标记、单点主动停止、模式锁定和窄屏布局；它不代表真实硬件联调或计量验收。
 
+阻抗模块后续按“界面优先、协议后接入”的清单推进，详见 [`docs/development/impedance-ui-todo.md`](docs/development/impedance-ui-todo.md)。清单区分了当前已完成项、可直接开发项、产品待确认项、正式协议阻塞项和实机验收项。
+
 ## 热效应协议概要
 
 ### 帧格式
