@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "targets": {
+    "impedance-workspace": {
+      "targetKind": "existing-ui",
+      "projectId": "48f3ccba-2826-467b-b25e-32f64385d2db",
+      "baselineDraftId": "4c7906d5-ca64-4cbd-8bf3-4c9203459ff5",
+      "activeDraftId": "4c7906d5-ca64-4cbd-8bf3-4c9203459ff5",
+      "designSystemPath": ".superdesign/design-system.md",
+      "referenceIds": [
+        "assets-icon.png"
+      ],
+      "brandAssets": {
+        "logo": {
+          "assetKey": "assets-icon.png",
+          "url": "https://vgbujcuwptvheqijyjbe.supabase.co/storage/v1/object/public/hmac-uploads/projects/48f3ccba-2826-467b-b25e-32f64385d2db/brand-assets/assets-icon.png/icon.png",
+          "sourcePath": "assets/icon.png"
+        }
+      },
+      "contextFiles": [
+        ".superdesign/design-system.md",
+        "index.html:427:639",
+        "styles/main.css:1:190",
+        "styles/main.css:1387:1640",
+        "styles/platform.css:232:973",
+        "js/impedance/impedanceApp.js",
+        "js/impedance/chart.js"
+      ],
+      "fingerprints": {
+        ".superdesign/design-system.md": "acf16c75040aedfeb3158d1e69af032058133bd3b5a4ffa89f78e669f87e8259",
+        "index.html": "ced13b29bd51382b5c3ec15e5d2f6413990f66914ff430bd68f4224b6d88a874",
+        "styles/main.css": "6077d0c0b691752eb72a7f2301dd1cbefda16edae245a98a1332a902af5d9ab0",
+        "styles/platform.css": "bec57002db22eb1ff49f0bf15be6962e3a333b683a1e09b4b5d79ada8f5d2e4d",
+        "js/impedance/impedanceApp.js": "8ede5337dec2eee1ee3a4203ac4bbec05d41e7d8bd1c5b6dd40d71f1ce0f5449",
+        "js/impedance/chart.js": "0ac6e0113475bf64998ff917e235a30a54495b61f8b32c3c4f65cbe3b1ce99ac"
+      },
+      "components": [],
+      "drafts": {
+        "4c7906d5-ca64-4cbd-8bf3-4c9203459ff5": {
+          "title": "M1 Core Impedance Workspace Refinement",
+          "visualDirection": "与热效应项目一致的暗色工业仪器风格；曲线优先宽度；自动扫频六列测试列表；桌面设置区完整可见",
+          "currentVersion": 9
+        }
+      },
+      "updatedAt": "2026-08-20T07:12:26Z"
+    }
+  }
+}

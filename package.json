@@ -1,6 +1,6 @@
 {
   "name": "neutral-electrode-test-platform",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "中性电极热效应与阻抗测试平台 - 网页版",
   "type": "module",
   "scripts": {

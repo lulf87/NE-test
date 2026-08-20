@@ -37,6 +37,12 @@ export class ImpedanceTestController {
         return canLeaveImpedanceMode(this.state);
     }
 
+    resetSession() {
+        this.apply({ type: 'RESET_SESSION' });
+        this.measurements = [];
+        this.abortController = null;
+    }
+
     setMethod(method) {
         this.apply({ type: 'SET_METHOD', method });
     }

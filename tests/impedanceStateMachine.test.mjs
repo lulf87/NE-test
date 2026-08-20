@@ -125,3 +125,39 @@ test('切换方式、开始下一轮和断开连接都会清除旧实时点状�
     assert.equal(state.totalPoints, 0);
     assert.equal(state.lastMeasurement, null);
 });
+
+test('新建测试在安全态清空会话状态并保留连接与测试方式', () => {
+    let state = createInitialImpedanceState({ simulation: true });
+    state = transition(state, 'SET_METHOD', { method: 'single' });
+    state = transition(state, 'CONNECT');
+    state = transition(state, 'CONNECTED');
+    state = transition(state, 'START', { totalPoints: 1 });
+    state = transition(state, 'CONFIGURED');
+    state = transition(state, 'STABLE');
+    state = transition(state, 'SAMPLE_RECORDED', {
+        currentPoint: 1,
+        patch: { lastMeasurement: { pointIndex: 1 }, currentFrequencyHz: 1_000_000 }
+    });
+    state = transition(state, 'STOP');
+    state = transition(state, 'STOPPED');
+    state = transition(state, 'RESET_SESSION');
+
+    assert.equal(state.status, IMPEDANCE_STATES.READY);
+    assert.equal(state.connected, true);
+    assert.equal(state.method, 'single');
+    assert.equal(state.currentPoint, 0);
+    assert.equal(state.totalPoints, 0);
+    assert.equal(state.lastMeasurement, null);
+    assert.equal(state.safe, true);
+});
+
+test('运行中或安全未确认时拒绝新建测试', () => {
+    let running = createInitialImpedanceState({ simulation: true });
+    running = transition(running, 'CONNECT');
+    running = transition(running, 'CONNECTED');
+    running = transition(running, 'START', { totalPoints: 1 });
+    assert.throws(() => transition(running, 'RESET_SESSION'), /不能新建测试/);
+
+    const unsafeFault = transition(running, 'FAIL', { safe: false, error: new Error('停止失败') });
+    assert.throws(() => transition(unsafeFault, 'RESET_SESSION'), /不能新建测试/);
+});
