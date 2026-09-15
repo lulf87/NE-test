@@ -59,7 +59,7 @@ http://localhost:8000/?debug=1
 ls /dev/tty.usbserial*
 ```
 
-更多说明见 `Mac串口驱动安装说明.md` 和 `Mac驱动快速安装.txt`。
+更多说明见 `docs/Mac串口驱动安装说明.md` 和 `docs/Mac驱动快速安装.txt`。
 
 ## 使用流程
 
@@ -154,7 +154,7 @@ web-standalone/
 │   └── fonts/
 │       ├── NotoSansSC-Regular.ttf # PDF 中文字体
 │       └── OFL.txt             # 字体许可证
-└── *.md / *.txt                # 使用、调试和功能说明文档
+└── docs/                       # 使用、调试和功能说明文档
 ```
 
 ## 协议概要
@@ -208,7 +208,7 @@ temperature = int16(High << 8 | Low) / 256.0 + 25.0
 
 ### 页面能打开但按钮无反应
 
-打开浏览器开发者工具 Console，查看是否有脚本加载错误。也可以参考 `快速诊断.txt` 和 `调试指南.md`。
+打开浏览器开发者工具 Console，查看是否有脚本加载错误。也可以参考 `docs/快速诊断.txt` 和 `docs/调试指南.md`。
 
 ### 报告无法导出
 

@@ -3,6 +3,9 @@ dist/
 build/
 test-results/
 playwright-report/
+.playwright-mcp/
+output/
+tmp/
 .DS_Store
 *.log
 .vscode/
